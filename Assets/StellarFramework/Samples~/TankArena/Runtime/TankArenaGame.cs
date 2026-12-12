@@ -309,6 +309,19 @@ namespace HotUpdate
                 }
                 else
                 {
+                    TextAsset embedded = Resources.Load<TextAsset>("TankArena/demo-config");
+                    if (embedded != null && !string.IsNullOrWhiteSpace(embedded.text))
+                    {
+                        DemoConfiguration loaded = JsonUtility.FromJson<DemoConfiguration>(embedded.text);
+                        if (loaded != null)
+                        {
+                            _config = NormalizeConfiguration(loaded);
+                            _configIsUserOverride = false;
+                            LogKit.Log("[StellarTankArena] ConfigKit loaded embedded sample Resources defaults.");
+                            return;
+                        }
+                    }
+
                     LogKit.LogWarning("[StellarTankArena] ConfigKit kept safe defaults: " + result.Error);
                 }
             }

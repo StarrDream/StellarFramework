@@ -2,9 +2,12 @@
   "name": "com.starrdream.stellarframework",
   "version": "2.0.0",
   "displayName": "StellarFramework",
-  "description": "Modular C# framework for Unity (MSV architecture, UIKit, ResKit, LocalizationKit, AudioKit, SaveKit, SettingsKit, HttpKit, ToolsHub).",
+  "description": "Commercial-grade modular C# framework for Unity (MSV architecture, UIKit 2.0, ResKit 2.0, UIAdaptationKit, LocalizationKit, AudioKit, PoolKit, SaveKit, SettingsKit, ConfigKit, HttpKit, ToolsHub & native AI Skills).",
   "unity": "2022.3",
+  "license": "MIT",
+  "licensesUrl": "https://github.com/StarrDream/StellarFramework/blob/main/LICENSE",
   "documentationUrl": "https://github.com/StarrDream/StellarFramework",
+  "changelogUrl": "https://github.com/StarrDream/StellarFramework/releases",
   "author": {
     "name": "StarrDream",
     "url": "https://github.com/StarrDream/StellarFramework"
@@ -16,7 +19,15 @@
     "uikit",
     "reskit",
     "localization",
-    "hotupdate"
+    "hotupdate",
+    "ai-skills"
+  ],
+  "samples": [
+    {
+      "displayName": "Tank Arena (Framework Demo)",
+      "description": "Playable MSV + UIKit + ResKit + AudioKit + SaveKit + ConfigKit + LocalizationKit + UIAdaptationKit case study. Import via Package Manager Samples tab, open Scene/FrameworkDemo.unity to play, or delete Assets/Samples/StellarFramework/ anytime to remove.",
+      "path": "Samples~/TankArena"
+    }
   ],
   "dependencies": {
     "com.unity.addressables": "1.22.3",

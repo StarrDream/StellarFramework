@@ -28,7 +28,7 @@ namespace StellarFramework.Samples.TankArena.Editor
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
         {
             if (state != PlayModeStateChange.EnteredPlayMode ||
-                !string.Equals(SceneManager.GetActiveScene().path, ScenePath, StringComparison.Ordinal) ||
+                !IsFrameworkDemoScene(SceneManager.GetActiveScene()) ||
                 GameObject.Find("StellarTankArena") != null)
             {
                 return;
@@ -55,6 +55,23 @@ namespace StellarFramework.Samples.TankArena.Editor
             {
                 Debug.LogException(exception);
             }
+        }
+
+        private static bool IsFrameworkDemoScene(Scene activeScene)
+        {
+            if (!activeScene.IsValid())
+            {
+                return false;
+            }
+
+            string path = (activeScene.path ?? string.Empty).Replace('\\', '/');
+            if (string.Equals(path, ScenePath, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            return string.Equals(activeScene.name, "FrameworkDemo", StringComparison.Ordinal) &&
+                   path.EndsWith("/Scene/FrameworkDemo.unity", StringComparison.Ordinal);
         }
     }
 }

@@ -169,7 +169,7 @@ namespace StellarFramework.Editor.Modules
             _entries.Clear();
             _entries.AddRange(FrameworkQuickStartCatalog.BuildDefaultEntries().OrderBy(entry => entry.Order));
             _checks.Clear();
-            _hasFrameworkDemo = File.Exists(ToAbsoluteProjectPath(FrameworkQuickStartCatalog.FrameworkDemoScenePath));
+            _hasFrameworkDemo = !string.IsNullOrEmpty(ResolveSceneAssetPath(FrameworkQuickStartCatalog.FrameworkDemoScenePath));
             _showWelcomePortal = true;
         }
 
@@ -291,9 +291,15 @@ namespace StellarFramework.Editor.Modules
             int renderedCount = 0;
             foreach (QuickStartEntry entry in _entries.Where(item => string.Equals(item.Group, group, StringComparison.Ordinal)))
             {
-                bool targetMissing = (entry.ActionKind == QuickStartActionKind.OpenScene ||
-                                      entry.ActionKind == QuickStartActionKind.OpenDoc) &&
-                                     !File.Exists(ToAbsoluteProjectPath(entry.TargetPath));
+                bool targetMissing = false;
+                if (entry.ActionKind == QuickStartActionKind.OpenScene)
+                {
+                    targetMissing = string.IsNullOrEmpty(ResolveSceneAssetPath(entry.TargetPath));
+                }
+                else if (entry.ActionKind == QuickStartActionKind.OpenDoc)
+                {
+                    targetMissing = !File.Exists(ToAbsoluteProjectPath(entry.TargetPath));
+                }
                 if (targetMissing)
                 {
                     // 消费工程按需导入 Kit，未安装的 Sample 或可选 Kit 文档安静隐藏，避免满屏“入口缺失”误导新人。
@@ -364,10 +370,10 @@ namespace StellarFramework.Editor.Modules
                         return;
                     }
 
-                    string resolvedScenePath = StellarFrameworkPathUtility.ResolveAssetPath(entry.TargetPath);
-                    if (!File.Exists(ToAbsoluteProjectPath(entry.TargetPath)))
+                    string resolvedScenePath = ResolveSceneAssetPath(entry.TargetPath);
+                    if (string.IsNullOrEmpty(resolvedScenePath))
                     {
-                        Debug.LogError($"[QuickStart] 找不到场景: {resolvedScenePath}");
+                        Debug.LogError($"[QuickStart] 找不到场景: {entry.TargetPath}（如通过 UPM 安装，请先在 Package Manager -> StellarFramework -> Samples 导入 Tank Arena）");
                         return;
                     }
 
@@ -599,6 +605,29 @@ namespace StellarFramework.Editor.Modules
         private static string ToAbsoluteProjectPath(string assetPath)
         {
             return StellarFrameworkPathUtility.ResolveAbsolutePath(assetPath);
+        }
+
+        private static string ResolveSceneAssetPath(string logicalScenePath)
+        {
+            if (File.Exists(ToAbsoluteProjectPath(logicalScenePath)))
+            {
+                return StellarFrameworkPathUtility.ResolveAssetPath(logicalScenePath);
+            }
+
+            if (string.Equals(logicalScenePath, FrameworkQuickStartCatalog.FrameworkDemoScenePath, StringComparison.Ordinal))
+            {
+                string[] guids = AssetDatabase.FindAssets("FrameworkDemo t:Scene");
+                for (int i = 0; i < guids.Length; i++)
+                {
+                    string found = AssetDatabase.GUIDToAssetPath(guids[i]).Replace('\\', '/');
+                    if (found.EndsWith("/Scene/FrameworkDemo.unity", StringComparison.Ordinal))
+                    {
+                        return found;
+                    }
+                }
+            }
+
+            return string.Empty;
         }
 
         private static string FindResourcesAssetPath(string assetNameWithoutExtension)
