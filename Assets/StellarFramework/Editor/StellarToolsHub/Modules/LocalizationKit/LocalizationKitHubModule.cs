@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace StellarFramework.Editor.Modules
 {
-    [StellarTool("Localization 本地化", "生产力", -15,
+    [StellarTool("Localization 本地化", "框架核心", 7,
         RequiredAssemblyNames = new[]
         {
             "StellarFramework.LocalizationKit.Editor",

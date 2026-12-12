@@ -23,45 +23,74 @@ namespace StellarFramework.Audio
     [Singleton(lifeCycle: SingletonLifeCycle.Global)]
     public class AudioManager : MonoSingleton<AudioManager>
     {
+        internal static bool PersistToPlayerPrefs = true;
+        internal static float DefaultSameClipCooldownSeconds = 0f;
+        internal static int DefaultMaxConcurrentSameClip = 0;
+        private static AudioManager _liveInstance;
+
+        /// <summary>当前是否已存在存活的 AudioManager 实例（不会触发懒创建）。</summary>
+        public static bool HasInstance => _liveInstance != null;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            _liveInstance = this;
+        }
+
         private IAudioLoader _audioLoader;
         private AudioMixer _mixer;
         private AudioMixerGroup _bgmGroup;
         private AudioMixerGroup _sfxGroup;
+        private readonly Dictionary<AudioChannel, AudioMixerGroup> _channelGroups =
+            new Dictionary<AudioChannel, AudioMixerGroup>();
 
         private AudioSource _bgmSourceA;
         private AudioSource _bgmSourceB;
         private bool _isUsingSourceA = true;
         private string _currentBgmPath;
         private string _requestedBgmPath;
+        private float _bgmFadeFactorA = 1f;
+        private float _bgmFadeFactorB = 0f;
 
         private FactoryObjectPool<AudioSource> _sfxPool;
 
         private sealed class ActiveSoundInfo
         {
+            public uint HandleId;
+            public string ClipPath;
             public AudioSource Source;
             public Transform FollowTarget;
             public SoundPriority Priority;
+            public float BaseVolume;
+            public bool IsPaused;
+            public bool IsFadingOut;
+            public bool IsLoading;
+            public bool CancelRequested;
         }
 
         private readonly List<ActiveSoundInfo> _activeSounds = new List<ActiveSoundInfo>(AudioDefines.MAX_SOUND_VOICES);
+        private readonly Dictionary<uint, ActiveSoundInfo> _soundsById = new Dictionary<uint, ActiveSoundInfo>(AudioDefines.MAX_SOUND_VOICES);
+        private readonly Dictionary<string, float> _lastClipPlayTime = new Dictionary<string, float>(StringComparer.Ordinal);
         private readonly CancellationTokenSource _managerCTS = new CancellationTokenSource();
 
         private CancellationTokenSource _bgmSwitchCTS;
         private bool _isInitialized;
+        private bool _isAllPaused;
+        private uint _nextHandleId = 1;
 
         private float _musicVolume = 1.0f;
         private float _soundVolume = 1.0f;
         private bool _isMusicOn = true;
         private bool _isSoundOn = true;
 
+        public bool IsAudioInitialized => _isInitialized;
+        public float MusicVolume => _musicVolume;
+        public float SoundVolume => _soundVolume;
+        public bool IsMusicOn => _isMusicOn;
+        public bool IsSoundOn => _isSoundOn;
+
         public void Init(AudioMixer mixer, IAudioLoader loader)
         {
-            if (mixer == null)
-            {
-                Debug.LogError($"[AudioManager] 初始化失败: mixer 为空, TriggerObject={gameObject.name}");
-                return;
-            }
-
             if (loader == null)
             {
                 Debug.LogError($"[AudioManager] 初始化失败: loader 为空, TriggerObject={gameObject.name}");
@@ -73,7 +102,7 @@ namespace StellarFramework.Audio
                 if (ReferenceEquals(_mixer, mixer) && ReferenceEquals(_audioLoader, loader))
                 {
                     Debug.LogWarning(
-                        $"[AudioManager] 检测到重复初始化，已忽略, TriggerObject={gameObject.name}, Mixer={mixer.name}");
+                        $"[AudioManager] 检测到重复初始化，已忽略, TriggerObject={gameObject.name}, Mixer={mixer?.name ?? "None"}");
                     return;
                 }
 
@@ -82,26 +111,53 @@ namespace StellarFramework.Audio
 
             _mixer = mixer;
             _audioLoader = loader;
+            _bgmGroup = null;
+            _sfxGroup = null;
+            _channelGroups.Clear();
 
-            AudioMixerGroup[] bgmGroups = _mixer.FindMatchingGroups(AudioDefines.MIXER_GROUP_BGM);
-            AudioMixerGroup[] sfxGroups = _mixer.FindMatchingGroups(AudioDefines.MIXER_GROUP_SFX);
-
-            if (bgmGroups == null || bgmGroups.Length == 0 || sfxGroups == null || sfxGroups.Length == 0)
+            if (_mixer != null)
             {
-                Debug.LogError(
-                    $"[AudioManager] 初始化失败: AudioMixer 缺少 BGM 或 SFX Group, TriggerObject={gameObject.name}, Mixer={mixer.name}");
-                return;
-            }
+                AudioMixerGroup[] bgmGroups = _mixer.FindMatchingGroups(AudioDefines.MIXER_GROUP_BGM);
+                AudioMixerGroup[] sfxGroups = _mixer.FindMatchingGroups(AudioDefines.MIXER_GROUP_SFX);
 
-            _bgmGroup = bgmGroups[0];
-            _sfxGroup = sfxGroups[0];
+                if (bgmGroups == null || bgmGroups.Length == 0 || sfxGroups == null || sfxGroups.Length == 0)
+                {
+                    Debug.LogError(
+                        $"[AudioManager] 初始化失败: AudioMixer 缺少 BGM 或 SFX Group, TriggerObject={gameObject.name}, Mixer={mixer.name}");
+                    return;
+                }
+
+                _bgmGroup = bgmGroups[0];
+                _sfxGroup = sfxGroups[0];
+                CacheOptionalChannelGroup(AudioChannel.Sfx, AudioDefines.MIXER_GROUP_SFX);
+                CacheOptionalChannelGroup(AudioChannel.Ui, "UI");
+                CacheOptionalChannelGroup(AudioChannel.Voice, "Voice");
+                CacheOptionalChannelGroup(AudioChannel.Ambient, "Ambient");
+            }
 
             InitializeBGM();
             InitializeSFXPool();
             LoadSettings();
 
             _isInitialized = true;
-            Debug.Log($"[AudioManager] 初始化完成, Mixer={mixer.name}, TriggerObject={gameObject.name}");
+            Debug.Log($"[AudioManager] 初始化完成, Mixer={_mixer?.name ?? "None"}, TriggerObject={gameObject.name}");
+        }
+
+        private void CacheOptionalChannelGroup(AudioChannel channel, string groupName)
+        {
+            if (_mixer == null) return;
+            AudioMixerGroup[] matched = _mixer.FindMatchingGroups(groupName);
+            _channelGroups[channel] = (matched != null && matched.Length > 0) ? matched[0] : _sfxGroup;
+        }
+
+        private AudioMixerGroup ResolveChannelGroup(AudioChannel channel)
+        {
+            if (_channelGroups.TryGetValue(channel, out AudioMixerGroup group) && group != null)
+            {
+                return group;
+            }
+
+            return _sfxGroup;
         }
 
         private void Update()
@@ -109,16 +165,27 @@ namespace StellarFramework.Audio
             for (int i = _activeSounds.Count - 1; i >= 0; i--)
             {
                 ActiveSoundInfo info = _activeSounds[i];
-                if (info == null || info.Source == null)
+                if (info == null)
                 {
                     _activeSounds.RemoveAt(i);
                     continue;
                 }
 
-                if (!info.Source.isPlaying)
+                if (info.IsLoading)
+                {
+                    continue;
+                }
+
+                if (info.Source == null)
+                {
+                    RemoveSoundEntryAt(i, info);
+                    continue;
+                }
+
+                if (!info.IsPaused && !_isAllPaused && !info.Source.isPlaying)
                 {
                     _sfxPool?.Recycle(info.Source);
-                    _activeSounds.RemoveAt(i);
+                    RemoveSoundEntryAt(i, info);
                     continue;
                 }
 
@@ -131,6 +198,11 @@ namespace StellarFramework.Audio
 
         protected override void OnDestroy()
         {
+            if (ReferenceEquals(_liveInstance, this))
+            {
+                _liveInstance = null;
+            }
+
             ShutdownRuntimeState();
 
             if (!_managerCTS.IsCancellationRequested)
@@ -153,17 +225,8 @@ namespace StellarFramework.Audio
                 _audioLoader = null;
             }
 
-            for (int i = _activeSounds.Count - 1; i >= 0; i--)
-            {
-                ActiveSoundInfo info = _activeSounds[i];
-                if (info?.Source != null)
-                {
-                    info.Source.Stop();
-                    _sfxPool?.Recycle(info.Source);
-                }
-            }
-
-            _activeSounds.Clear();
+            StopAllSounds();
+            _lastClipPlayTime.Clear();
 
             if (_bgmSourceA != null)
             {
@@ -177,6 +240,7 @@ namespace StellarFramework.Audio
 
             _currentBgmPath = null;
             _requestedBgmPath = null;
+            _isAllPaused = false;
             _isInitialized = false;
         }
 
@@ -221,6 +285,7 @@ namespace StellarFramework.Audio
 
                     source.Stop();
                     source.clip = null;
+                    source.loop = false;
                     source.transform.SetParent(transform);
                     source.transform.localPosition = Vector3.zero;
                     source.spatialBlend = 0f;
@@ -250,31 +315,231 @@ namespace StellarFramework.Audio
 
         // ================= SFX =================
 
-        public void PlaySoundInternal(string path, Vector3 position, Transform attachTarget, bool is3D,
-            SoundPriority priority)
+        public AudioHandle PlaySoundInternal(string path, Vector3 position, Transform attachTarget, bool is3D,
+            AudioPlayOptions options)
         {
             if (!_isInitialized)
             {
                 Debug.LogError($"[AudioManager] 播放音效失败: 系统未初始化, Path={path}, TriggerObject={gameObject.name}");
-                return;
+                return AudioHandle.Invalid;
             }
 
             if (!_isSoundOn || string.IsNullOrEmpty(path))
             {
-                return;
+                return AudioHandle.Invalid;
+            }
+
+            float cooldown = options.CooldownSeconds > 0f ? options.CooldownSeconds : DefaultSameClipCooldownSeconds;
+            if (cooldown > 0f)
+            {
+                float now = Time.unscaledTime;
+                if (_lastClipPlayTime.TryGetValue(path, out float lastTime) && (now - lastTime) < cooldown)
+                {
+                    return AudioHandle.Invalid;
+                }
+
+                _lastClipPlayTime[path] = now;
+            }
+
+            int sameClipCap = options.MaxConcurrentSameClip > 0
+                ? options.MaxConcurrentSameClip
+                : DefaultMaxConcurrentSameClip;
+            if (sameClipCap > 0 && CountActiveSoundsForClip(path) >= sameClipCap)
+            {
+                return AudioHandle.Invalid;
             }
 
             if (_activeSounds.Count >= AudioDefines.MAX_SOUND_VOICES)
             {
-                if (!TryEvictLowPrioritySound(priority))
+                if (!TryEvictLowPrioritySound(options.Priority))
                 {
                     Debug.LogWarning(
-                        $"[AudioManager] 音效池已满且无法剔除，丢弃音效, Path={path}, Priority={priority}, ActiveCount={_activeSounds.Count}");
-                    return;
+                        $"[AudioManager] 音效池已满且无法剔除，丢弃音效, Path={path}, Priority={options.Priority}, ActiveCount={_activeSounds.Count}");
+                    return AudioHandle.Invalid;
                 }
             }
 
-            PlaySoundAsync(path, position, attachTarget, is3D, priority).Forget();
+            uint handleId = _nextHandleId++;
+            if (_nextHandleId == 0) _nextHandleId = 1;
+
+            var info = new ActiveSoundInfo
+            {
+                HandleId = handleId,
+                ClipPath = path,
+                FollowTarget = attachTarget,
+                Priority = options.Priority,
+                BaseVolume = Mathf.Clamp01(options.Volume <= 0f && options.Pitch <= 0f ? 1f : options.Volume),
+                IsLoading = true
+            };
+            _activeSounds.Add(info);
+            _soundsById[handleId] = info;
+
+            PlaySoundAsync(info, path, position, attachTarget, is3D, options).Forget();
+            return new AudioHandle(handleId);
+        }
+
+        private int CountActiveSoundsForClip(string path)
+        {
+            int count = 0;
+            for (int i = 0; i < _activeSounds.Count; i++)
+            {
+                if (string.Equals(_activeSounds[i]?.ClipPath, path, StringComparison.Ordinal))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        public bool IsSoundHandleActive(uint handleId)
+        {
+            return _soundsById.ContainsKey(handleId);
+        }
+
+        public void StopSound(uint handleId, float fadeOutSeconds)
+        {
+            if (!_soundsById.TryGetValue(handleId, out ActiveSoundInfo info) || info == null)
+            {
+                return;
+            }
+
+            if (info.IsLoading || info.Source == null || fadeOutSeconds <= 0f)
+            {
+                info.CancelRequested = true;
+                RecycleAndRemoveSound(info);
+                return;
+            }
+
+            if (info.IsFadingOut)
+            {
+                return;
+            }
+
+            info.IsFadingOut = true;
+            FadeOutAndStopAsync(info, fadeOutSeconds).Forget();
+        }
+
+        public void SetSoundPaused(uint handleId, bool paused)
+        {
+            if (!_soundsById.TryGetValue(handleId, out ActiveSoundInfo info) || info == null)
+            {
+                return;
+            }
+
+            info.IsPaused = paused;
+            if (info.Source == null) return;
+            if (paused)
+            {
+                info.Source.Pause();
+            }
+            else if (!_isAllPaused)
+            {
+                info.Source.UnPause();
+            }
+        }
+
+        public void SetSoundVolume(uint handleId, float volume)
+        {
+            if (!_soundsById.TryGetValue(handleId, out ActiveSoundInfo info) || info == null)
+            {
+                return;
+            }
+
+            info.BaseVolume = Mathf.Clamp01(volume);
+            if (info.Source != null)
+            {
+                info.Source.volume = ComputeEffectiveSoundVolume(info.BaseVolume);
+            }
+        }
+
+        public void SetSoundPitch(uint handleId, float pitch)
+        {
+            if (!_soundsById.TryGetValue(handleId, out ActiveSoundInfo info) || info == null || info.Source == null)
+            {
+                return;
+            }
+
+            info.Source.pitch = Mathf.Clamp(pitch, -3f, 3f);
+        }
+
+        public void StopAllSounds()
+        {
+            for (int i = _activeSounds.Count - 1; i >= 0; i--)
+            {
+                ActiveSoundInfo info = _activeSounds[i];
+                if (info == null) continue;
+                info.CancelRequested = true;
+                if (info.Source != null)
+                {
+                    info.Source.Stop();
+                    _sfxPool?.Recycle(info.Source);
+                    info.Source = null;
+                }
+            }
+
+            _activeSounds.Clear();
+            _soundsById.Clear();
+        }
+
+        public void SetAllPaused(bool paused)
+        {
+            if (_isAllPaused == paused) return;
+            _isAllPaused = paused;
+
+            if (_bgmSourceA != null && _bgmSourceA.clip != null)
+            {
+                if (paused) _bgmSourceA.Pause();
+                else _bgmSourceA.UnPause();
+            }
+
+            if (_bgmSourceB != null && _bgmSourceB.clip != null)
+            {
+                if (paused) _bgmSourceB.Pause();
+                else _bgmSourceB.UnPause();
+            }
+
+            for (int i = 0; i < _activeSounds.Count; i++)
+            {
+                ActiveSoundInfo info = _activeSounds[i];
+                if (info?.Source == null) continue;
+                if (paused)
+                {
+                    info.Source.Pause();
+                }
+                else if (!info.IsPaused)
+                {
+                    info.Source.UnPause();
+                }
+            }
+        }
+
+        private async UniTaskVoid FadeOutAndStopAsync(ActiveSoundInfo info, float fadeOutSeconds)
+        {
+            float startVol = info.Source != null ? info.Source.volume : 0f;
+            float elapsed = 0f;
+            try
+            {
+                while (elapsed < fadeOutSeconds)
+                {
+                    if (this == null || !_isInitialized || info.CancelRequested || info.Source == null)
+                    {
+                        return;
+                    }
+
+                    elapsed += Time.unscaledDeltaTime;
+                    float t = Mathf.Clamp01(elapsed / fadeOutSeconds);
+                    info.Source.volume = Mathf.Lerp(startVol, 0f, t);
+                    await UniTask.Yield(PlayerLoopTiming.Update, _managerCTS.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                RecycleAndRemoveSound(info);
+            }
         }
 
         private bool TryEvictLowPrioritySound(SoundPriority newPriority)
@@ -299,27 +564,47 @@ namespace StellarFramework.Audio
 
             if (candidate != null && minPriority < newPriority)
             {
-                if (candidate.Source != null)
-                {
-                    candidate.Source.Stop();
-                    _sfxPool?.Recycle(candidate.Source);
-                }
-
-                _activeSounds.Remove(candidate);
+                candidate.CancelRequested = true;
+                RecycleAndRemoveSound(candidate);
                 return true;
             }
 
             return false;
         }
 
-        private async UniTaskVoid PlaySoundAsync(string path, Vector3 position, Transform attachTarget, bool is3D,
-            SoundPriority priority)
+        private void RecycleAndRemoveSound(ActiveSoundInfo info)
+        {
+            if (info == null) return;
+            if (info.Source != null)
+            {
+                info.Source.Stop();
+                _sfxPool?.Recycle(info.Source);
+                info.Source = null;
+            }
+
+            _soundsById.Remove(info.HandleId);
+            _activeSounds.Remove(info);
+        }
+
+        private void RemoveSoundEntryAt(int index, ActiveSoundInfo info)
+        {
+            if (info != null)
+            {
+                _soundsById.Remove(info.HandleId);
+            }
+
+            _activeSounds.RemoveAt(index);
+        }
+
+        private async UniTaskVoid PlaySoundAsync(ActiveSoundInfo info, string path, Vector3 position,
+            Transform attachTarget, bool is3D, AudioPlayOptions options)
         {
             try
             {
                 AudioClip clip = await _audioLoader.LoadAudioAsync(path, _managerCTS.Token);
-                if (this == null || !_isInitialized || !_isSoundOn || clip == null)
+                if (this == null || !_isInitialized || !_isSoundOn || info.CancelRequested || clip == null)
                 {
+                    RecycleAndRemoveSound(info);
                     return;
                 }
 
@@ -328,33 +613,64 @@ namespace StellarFramework.Audio
                 {
                     Debug.LogError(
                         $"[AudioManager] 播放音效失败: 从对象池分配 AudioSource 为空, Path={path}, TriggerObject={gameObject.name}");
+                    RecycleAndRemoveSound(info);
                     return;
                 }
 
-                ActiveSoundInfo info = new ActiveSoundInfo
-                {
-                    Source = source,
-                    FollowTarget = attachTarget,
-                    Priority = priority
-                };
+                info.Source = source;
+                info.IsLoading = false;
 
-                _activeSounds.Add(info);
-
+                source.outputAudioMixerGroup = ResolveChannelGroup(options.Channel);
                 source.clip = clip;
+                source.loop = options.Loop;
+                source.volume = ComputeEffectiveSoundVolume(info.BaseVolume);
+                float basePitch = options.Pitch <= 0f ? 1f : options.Pitch;
+                float jitter = Mathf.Abs(options.PitchJitter);
+                source.pitch = jitter > 0f
+                    ? Mathf.Clamp(basePitch + UnityEngine.Random.Range(-jitter, jitter), -3f, 3f)
+                    : basePitch;
+
                 source.spatialBlend = is3D ? 1.0f : 0.0f;
                 if (is3D)
                 {
-                    source.minDistance = 1.0f;
-                    source.maxDistance = 20.0f;
-                    source.rolloffMode = AudioRolloffMode.Linear;
+                    source.minDistance = options.MinDistance > 0f ? options.MinDistance : 1.0f;
+                    source.maxDistance = options.MaxDistance > source.minDistance ? options.MaxDistance : 20.0f;
+                    source.rolloffMode = options.RolloffMode;
                     source.transform.position = attachTarget != null ? attachTarget.position : position;
                 }
 
                 source.Play();
+                if (info.IsPaused || _isAllPaused)
+                {
+                    source.Pause();
+                }
             }
             catch (OperationCanceledException) when (_managerCTS.IsCancellationRequested)
             {
+                RecycleAndRemoveSound(info);
             }
+        }
+
+        private float ComputeEffectiveSoundVolume(float baseVolume)
+        {
+            float clamped = Mathf.Clamp01(baseVolume);
+            if (_mixer != null)
+            {
+                return clamped;
+            }
+
+            return _isSoundOn ? clamped * _soundVolume : 0f;
+        }
+
+        private float ComputeEffectiveMusicVolume(float fadeFactor)
+        {
+            float clamped = Mathf.Clamp01(fadeFactor);
+            if (_mixer != null)
+            {
+                return clamped;
+            }
+
+            return _isMusicOn ? clamped * _musicVolume : 0f;
         }
 
         // ================= BGM =================
@@ -422,13 +738,18 @@ namespace StellarFramework.Audio
                 targetSource.clip = clip;
                 targetSource.volume = 0f;
                 targetSource.Play();
+                if (_isAllPaused)
+                {
+                    targetSource.Pause();
+                }
+
                 _currentBgmPath = path;
                 _requestedBgmPath = path;
 
                 if (fadeDuration <= 0f)
                 {
                     currentSource.Stop();
-                    targetSource.volume = 1f;
+                    SetBgmFadeFactors(!_isUsingSourceA, 1f, 0f);
                     _isUsingSourceA = !_isUsingSourceA;
                     return;
                 }
@@ -443,18 +764,12 @@ namespace StellarFramework.Audio
 
                     timer += Time.unscaledDeltaTime;
                     float t = Mathf.Clamp01(timer / fadeDuration);
-                    targetSource.volume = Mathf.Lerp(0f, 1f, t);
-
-                    if (currentSource.isPlaying)
-                    {
-                        currentSource.volume = Mathf.Lerp(1f, 0f, t);
-                    }
-
+                    SetBgmFadeFactors(!_isUsingSourceA, t, currentSource.isPlaying ? 1f - t : 0f);
                     await UniTask.Yield(PlayerLoopTiming.Update, token);
                 }
 
-                targetSource.volume = 1f;
                 currentSource.Stop();
+                SetBgmFadeFactors(!_isUsingSourceA, 1f, 0f);
                 _isUsingSourceA = !_isUsingSourceA;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -475,6 +790,28 @@ namespace StellarFramework.Audio
             }
         }
 
+        private void SetBgmFadeFactors(bool targetIsA, float targetFactor, float currentFactor)
+        {
+            if (targetIsA)
+            {
+                _bgmFadeFactorA = targetFactor;
+                _bgmFadeFactorB = currentFactor;
+            }
+            else
+            {
+                _bgmFadeFactorB = targetFactor;
+                _bgmFadeFactorA = currentFactor;
+            }
+
+            ApplyDirectBgmVolumes();
+        }
+
+        private void ApplyDirectBgmVolumes()
+        {
+            if (_bgmSourceA != null) _bgmSourceA.volume = ComputeEffectiveMusicVolume(_bgmFadeFactorA);
+            if (_bgmSourceB != null) _bgmSourceB.volume = ComputeEffectiveMusicVolume(_bgmFadeFactorB);
+        }
+
         public void StopMusic()
         {
             CancelBgmSwitch();
@@ -485,14 +822,16 @@ namespace StellarFramework.Audio
             {
                 _bgmSourceA.Stop();
                 _bgmSourceA.clip = null;
-                _bgmSourceA.volume = 1f;
+                _bgmFadeFactorA = 0f;
+                _bgmSourceA.volume = 0f;
             }
 
             if (_bgmSourceB != null)
             {
                 _bgmSourceB.Stop();
                 _bgmSourceB.clip = null;
-                _bgmSourceB.volume = 1f;
+                _bgmFadeFactorB = 0f;
+                _bgmSourceB.volume = 0f;
             }
         }
 
@@ -500,55 +839,95 @@ namespace StellarFramework.Audio
 
         private void LoadSettings()
         {
-            _musicVolume = PlayerPrefs.GetFloat(AudioDefines.PREFS_MusicVolume, 1.0f);
-            _soundVolume = PlayerPrefs.GetFloat(AudioDefines.PREFS_SoundVolume, 1.0f);
-            _isMusicOn = PlayerPrefs.GetInt(AudioDefines.PREFS_MusicOn, 1) == 1;
-            _isSoundOn = PlayerPrefs.GetInt(AudioDefines.PREFS_SoundOn, 1) == 1;
+            if (PersistToPlayerPrefs)
+            {
+                _musicVolume = PlayerPrefs.GetFloat(AudioDefines.PREFS_MusicVolume, 1.0f);
+                _soundVolume = PlayerPrefs.GetFloat(AudioDefines.PREFS_SoundVolume, 1.0f);
+                _isMusicOn = PlayerPrefs.GetInt(AudioDefines.PREFS_MusicOn, 1) == 1;
+                _isSoundOn = PlayerPrefs.GetInt(AudioDefines.PREFS_SoundOn, 1) == 1;
+            }
 
-            ApplyMixerVolume(AudioDefines.MIXER_PARAM_BGM_VOLUME, _isMusicOn ? _musicVolume : 0f);
-            ApplyMixerVolume(AudioDefines.MIXER_PARAM_SFX_VOLUME, _isSoundOn ? _soundVolume : 0f);
+            ApplyCurrentMusicVolume();
+            ApplyCurrentSoundVolume();
         }
 
         public void SetMusicVolume(float v)
         {
             _musicVolume = Mathf.Clamp01(v);
-            PlayerPrefs.SetFloat(AudioDefines.PREFS_MusicVolume, _musicVolume);
-            ApplyMixerVolume(AudioDefines.MIXER_PARAM_BGM_VOLUME, _isMusicOn ? _musicVolume : 0f);
+            if (PersistToPlayerPrefs)
+            {
+                PlayerPrefs.SetFloat(AudioDefines.PREFS_MusicVolume, _musicVolume);
+            }
+
+            ApplyCurrentMusicVolume();
         }
 
         public void SetSoundVolume(float v)
         {
             _soundVolume = Mathf.Clamp01(v);
-            PlayerPrefs.SetFloat(AudioDefines.PREFS_SoundVolume, _soundVolume);
-            ApplyMixerVolume(AudioDefines.MIXER_PARAM_SFX_VOLUME, _isSoundOn ? _soundVolume : 0f);
+            if (PersistToPlayerPrefs)
+            {
+                PlayerPrefs.SetFloat(AudioDefines.PREFS_SoundVolume, _soundVolume);
+            }
+
+            ApplyCurrentSoundVolume();
         }
 
         public void SetMusicOn(bool isOn)
         {
             _isMusicOn = isOn;
-            PlayerPrefs.SetInt(AudioDefines.PREFS_MusicOn, isOn ? 1 : 0);
-            ApplyMixerVolume(AudioDefines.MIXER_PARAM_BGM_VOLUME, _isMusicOn ? _musicVolume : 0f);
+            if (PersistToPlayerPrefs)
+            {
+                PlayerPrefs.SetInt(AudioDefines.PREFS_MusicOn, isOn ? 1 : 0);
+            }
+
+            ApplyCurrentMusicVolume();
         }
 
         public void SetSoundOn(bool isOn)
         {
             _isSoundOn = isOn;
-            PlayerPrefs.SetInt(AudioDefines.PREFS_SoundOn, isOn ? 1 : 0);
-            ApplyMixerVolume(AudioDefines.MIXER_PARAM_SFX_VOLUME, _isSoundOn ? _soundVolume : 0f);
+            if (PersistToPlayerPrefs)
+            {
+                PlayerPrefs.SetInt(AudioDefines.PREFS_SoundOn, isOn ? 1 : 0);
+            }
+
+            ApplyCurrentSoundVolume();
 
             if (!isOn)
             {
-                for (int i = _activeSounds.Count - 1; i >= 0; i--)
+                StopAllSounds();
+            }
+        }
+
+        private void ApplyCurrentMusicVolume()
+        {
+            if (_mixer != null)
+            {
+                ApplyMixerVolume(AudioDefines.MIXER_PARAM_BGM_VOLUME, _isMusicOn ? _musicVolume : 0f);
+            }
+            else
+            {
+                ApplyDirectBgmVolumes();
+            }
+        }
+
+        private void ApplyCurrentSoundVolume()
+        {
+            if (_mixer != null)
+            {
+                ApplyMixerVolume(AudioDefines.MIXER_PARAM_SFX_VOLUME, _isSoundOn ? _soundVolume : 0f);
+            }
+            else
+            {
+                for (int i = 0; i < _activeSounds.Count; i++)
                 {
                     ActiveSoundInfo info = _activeSounds[i];
                     if (info?.Source != null)
                     {
-                        info.Source.Stop();
-                        _sfxPool?.Recycle(info.Source);
+                        info.Source.volume = ComputeEffectiveSoundVolume(info.BaseVolume);
                     }
                 }
-
-                _activeSounds.Clear();
             }
         }
 

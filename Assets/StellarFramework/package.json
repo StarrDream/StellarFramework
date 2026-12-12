@@ -1,0 +1,28 @@
+{
+  "name": "com.starrdream.stellarframework",
+  "version": "2.0.0",
+  "displayName": "StellarFramework",
+  "description": "Modular C# framework for Unity (MSV architecture, UIKit, ResKit, LocalizationKit, AudioKit, SaveKit, SettingsKit, HttpKit, ToolsHub).",
+  "unity": "2022.3",
+  "documentationUrl": "https://github.com/StarrDream/StellarFramework",
+  "author": {
+    "name": "StarrDream",
+    "url": "https://github.com/StarrDream/StellarFramework"
+  },
+  "keywords": [
+    "unity",
+    "framework",
+    "msv",
+    "uikit",
+    "reskit",
+    "localization",
+    "hotupdate"
+  ],
+  "dependencies": {
+    "com.unity.addressables": "1.22.3",
+    "com.unity.ext.nunit": "1.0.6",
+    "com.unity.nuget.newtonsoft-json": "3.2.2",
+    "com.unity.textmeshpro": "3.0.7",
+    "com.unity.ugui": "1.0.0"
+  }
+}

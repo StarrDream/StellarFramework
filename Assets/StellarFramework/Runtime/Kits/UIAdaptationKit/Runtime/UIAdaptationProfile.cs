@@ -60,6 +60,10 @@ namespace StellarFramework.UI.Adaptation
         [SerializeField] private Vector2 _designResolution = new Vector2(1920f, 1080f);
         [SerializeField, Range(0f, 1f)] private float _defaultMatchWidthOrHeight = 0.5f;
         [SerializeField] private bool _applySafeArea = true;
+        [SerializeField] private bool _applyRoundedCornerSafeInset = true;
+        [SerializeField, Range(0f, 1f)] private float _cornerSafeInsetFactor = 0.30f;
+        [SerializeField, Range(0f, 0.2f)] private float _fallbackCornerRadiusRatio = 0f;
+        [SerializeField, Min(1f)] private float _fallbackCornerMinShapeAspect = 2.0f;
         [SerializeField] private UIAdaptationBreakpoint[] _breakpoints =
             Array.Empty<UIAdaptationBreakpoint>();
 
@@ -68,6 +72,10 @@ namespace StellarFramework.UI.Adaptation
             Mathf.Max(1f, _designResolution.y));
         public float DefaultMatchWidthOrHeight => Mathf.Clamp01(_defaultMatchWidthOrHeight);
         public bool ApplySafeArea => _applySafeArea;
+        public bool ApplyRoundedCornerSafeInset => _applyRoundedCornerSafeInset;
+        public float CornerSafeInsetFactor => Mathf.Clamp01(_cornerSafeInsetFactor);
+        public float FallbackCornerRadiusRatio => Mathf.Clamp(_fallbackCornerRadiusRatio, 0f, 0.2f);
+        public float FallbackCornerMinShapeAspect => Mathf.Max(1f, _fallbackCornerMinShapeAspect);
         public IReadOnlyList<UIAdaptationBreakpoint> Breakpoints => _breakpoints;
 
         public void Configure(
@@ -82,6 +90,51 @@ namespace StellarFramework.UI.Adaptation
             _defaultMatchWidthOrHeight = Mathf.Clamp01(defaultMatchWidthOrHeight);
             _applySafeArea = applySafeArea;
             _breakpoints = breakpoints ?? Array.Empty<UIAdaptationBreakpoint>();
+        }
+
+        /// <summary>
+        /// 配置圆角屏边缘安全内缩策略。
+        /// Android 12+ 会优先读取系统真实圆角半径；iOS 或低版本 Android 可通过
+        /// <paramref name="fallbackCornerRadiusRatio"/> 在高长宽比全面屏（如 >= 2.0）上提供保底圆角内缩。
+        /// </summary>
+        public void ConfigureRoundedCorners(
+            bool applyRoundedCornerSafeInset,
+            float cornerSafeInsetFactor = 0.30f,
+            float fallbackCornerRadiusRatio = 0f,
+            float fallbackCornerMinShapeAspect = 2.0f)
+        {
+            _applyRoundedCornerSafeInset = applyRoundedCornerSafeInset;
+            _cornerSafeInsetFactor = Mathf.Clamp01(cornerSafeInsetFactor);
+            _fallbackCornerRadiusRatio = Mathf.Clamp(fallbackCornerRadiusRatio, 0f, 0.2f);
+            _fallbackCornerMinShapeAspect = Mathf.Max(1f, fallbackCornerMinShapeAspect);
+        }
+
+        /// <summary>
+        /// 解析当前屏幕应生效的圆角半径（系统上报优先；缺失时按 Profile 回退比例计算）。
+        /// </summary>
+        public UIRoundedCornerInsets ResolveEffectiveRoundedCorners(
+            int width,
+            int height,
+            UIRoundedCornerInsets reportedCorners)
+        {
+            if (reportedCorners.HasRoundedCorners)
+            {
+                return reportedCorners;
+            }
+
+            if (FallbackCornerRadiusRatio <= 0f)
+            {
+                return UIRoundedCornerInsets.None;
+            }
+
+            float shapeAspect = CalculateShapeAspect(width, height);
+            if (shapeAspect < FallbackCornerMinShapeAspect)
+            {
+                return UIRoundedCornerInsets.None;
+            }
+
+            float shortEdge = Mathf.Min(Mathf.Max(1, width), Mathf.Max(1, height));
+            return UIRoundedCornerInsets.Uniform(shortEdge * FallbackCornerRadiusRatio);
         }
 
         public UIAdaptationBreakpoint ResolveBreakpoint(

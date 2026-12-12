@@ -1,0 +1,20 @@
+{
+  "name": "StellarFramework.LocalizationKit.ResKit",
+  "rootNamespace": "StellarFramework.Localization.ResKit",
+  "references": [
+    "StellarFramework.LocalizationKit.Core",
+    "StellarFramework.LocalizationKit.UnityUGUIAdapter",
+    "StellarFramework.ResKit",
+    "UnityEngine.UI",
+    "GUID:f51ebe6a0ceec4240a699833d6309b23"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

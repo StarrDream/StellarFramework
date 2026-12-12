@@ -225,26 +225,46 @@ namespace StellarFramework.Editor
             Debug.Log($"[UIKitCodeGen] 代码生成完毕，等待 Unity 编译后自动绑定... ({className})");
         }
 
-        private static void GenerateLogicScript(string className, string path)
+        private static void GenerateLogicScript(string className, string path, bool useStellarUIPanel = false)
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("using UnityEngine;");
             sb.AppendLine("using UnityEngine.UI;");
+            sb.AppendLine("using StellarFramework;");
             sb.AppendLine("using StellarFramework.UI;");
             sb.AppendLine();
             sb.AppendLine("namespace StellarFramework.UI");
             sb.AppendLine("{");
-            sb.AppendLine($"    public partial class {className} : UIPanelBase");
-            sb.AppendLine("    {");
-            sb.AppendLine("        public override void OnInit()");
-            sb.AppendLine("        {");
-            sb.AppendLine("            // 在此编写初始化逻辑，可直接使用 Designer 中生成的 UI 属性");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-            sb.AppendLine("        public override void OnOpen(UIPanelDataBase data)");
-            sb.AppendLine("        {");
-            sb.AppendLine("        }");
-            sb.AppendLine("    }");
+            if (useStellarUIPanel)
+            {
+                sb.AppendLine($"    public partial class {className} : StellarUIPanel");
+                sb.AppendLine("    {");
+                sb.AppendLine("        public override IReadOnlyArchitecture Architecture => null; // TODO: 替换为你的 GameApp.Interface");
+                sb.AppendLine();
+                sb.AppendLine("        public override void OnBind()");
+                sb.AppendLine("        {");
+                sb.AppendLine("            // 在此绑定 IReadOnlyModel，并通过 RegisterCleanup(...) 自动注销");
+                sb.AppendLine("        }");
+                sb.AppendLine();
+                sb.AppendLine("        public override void OnUnbind()");
+                sb.AppendLine("        {");
+                sb.AppendLine("        }");
+                sb.AppendLine("    }");
+            }
+            else
+            {
+                sb.AppendLine($"    public partial class {className} : UIPanelBase");
+                sb.AppendLine("    {");
+                sb.AppendLine("        public override void OnInit()");
+                sb.AppendLine("        {");
+                sb.AppendLine("            // 在此编写初始化逻辑，可直接使用 Designer 中生成的 UI 属性");
+                sb.AppendLine("        }");
+                sb.AppendLine();
+                sb.AppendLine("        public override void OnOpen(UIPanelDataBase data)");
+                sb.AppendLine("        {");
+                sb.AppendLine("        }");
+                sb.AppendLine("    }");
+            }
             sb.AppendLine("}");
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
         }

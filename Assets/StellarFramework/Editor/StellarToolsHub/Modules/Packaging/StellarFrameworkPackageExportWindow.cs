@@ -34,6 +34,25 @@ namespace StellarFramework.Editor.Modules
         [MenuItem("StellarFramework/Export", true)]
         private static bool ValidateOpen() => StellarFrameworkPackagePublisher.IsFrameworkSourceProject();
 
+        public static void ExportAllScenarioPresets()
+        {
+            string outputDir = Path.GetFullPath("BuildArtifacts/StellarFramework/Presets");
+            Directory.CreateDirectory(outputDir);
+            var presets = StellarFrameworkPackagePublisher.GetRecommendedProfiles()
+                .Where(p => p.id != null && p.id.StartsWith("preset.", StringComparison.Ordinal))
+                .ToArray();
+
+            foreach (var preset in presets)
+            {
+                string fileName = string.IsNullOrWhiteSpace(preset.output)
+                    ? $"{preset.id}.unitypackage"
+                    : preset.output;
+                string exported = StellarFrameworkPackagePublisher.ExportKitPackageGroupToDirectoryInternal(
+                    preset.profileIds, fileName, outputDir, includeDocumentation: true);
+                Debug.Log($"[StellarFramework Export] 已导出预设 {preset.id}: {exported}");
+            }
+        }
+
         public void CreateGUI()
         {
             rootVisualElement.Clear();
@@ -91,14 +110,53 @@ namespace StellarFramework.Editor.Modules
 
         private void BuildPresetBar()
         {
+            var available = _presets.Where(preset => preset.profileIds.All(id => _profiles.Any(p => p.id == id))).ToArray();
+
+            // 一键场景包：降低新手在 50+ 原子 Profile 中的选择成本
+            var scenarioPresets = available
+                .Where(preset => preset.id != null && preset.id.StartsWith("preset.", StringComparison.Ordinal))
+                .ToArray();
+            if (scenarioPresets.Length > 0)
+            {
+                var scenarioRow = new VisualElement();
+                scenarioRow.style.flexDirection = FlexDirection.Row;
+                scenarioRow.style.marginTop = 10;
+                foreach (var scenario in scenarioPresets)
+                {
+                    var captured = scenario;
+                    var btn = new Button(() =>
+                    {
+                        _selectedProfileIds.Clear();
+                        foreach (string id in captured.profileIds)
+                        {
+                            if (!_selectedProfileIds.Contains(id))
+                            {
+                                _selectedProfileIds.Add(id);
+                            }
+                        }
+
+                        RefreshPreview();
+                    })
+                    {
+                        text = scenario.displayName,
+                        tooltip = scenario.description
+                    };
+                    btn.style.flexGrow = 1;
+                    btn.style.height = 30;
+                    btn.style.marginRight = 6;
+                    scenarioRow.Add(btn);
+                }
+
+                rootVisualElement.Add(scenarioRow);
+            }
+
             var bar = new VisualElement();
             bar.style.flexDirection = FlexDirection.Row;
-            bar.style.marginTop = 10;
-            var available = _presets.Where(preset => preset.profileIds.All(id => _profiles.Any(p => p.id == id))).ToArray();
-            var choices = new List<string> { "选择快捷方案…" };
+            bar.style.marginTop = 8;
+            var choices = new List<string> { "选择细粒度快捷方案…" };
             choices.AddRange(available.Select(preset => preset.displayName.Replace(" Complete", " 完整功能")
                 .Replace("Hot Update Full", "资源与代码热更")));
-            var presets = new PopupField<string>("快捷方案", choices, 0);
+            var presets = new PopupField<string>("更多方案", choices, 0);
             presets.style.flexGrow = 1;
             bar.Add(presets);
             void Apply(bool append)
@@ -242,6 +300,7 @@ namespace StellarFramework.Editor.Modules
             sources.style.marginTop = 10;
             sources.Add(new Button(StellarFrameworkPackagePublisher.ExportStandaloneArchitecture) { text = "导出 Architecture.cs（无 Kit 依赖）" });
             sources.Add(new Button(StellarFrameworkPackagePublisher.ExportStandaloneExtensions) { text = "导出 Extensions.cs" });
+            sources.Add(new Button(ExportAllScenarioPresets) { text = "一键批量导出全部 2.0 场景预设到 BuildArtifacts/Presets" });
             sources.Add(new Button(StellarFrameworkPackagePublisher.ExportSinglePackageInstaller) { text = "导出完整框架安装包" });
             rootVisualElement.Add(sources);
         }

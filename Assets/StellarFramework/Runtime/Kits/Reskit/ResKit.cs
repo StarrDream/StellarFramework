@@ -70,7 +70,7 @@ namespace StellarFramework.Res
     /// ResKit 统一资源加载门户。
     /// 内部使用"字符串 key → 工厂"统一注册表：内置后端与自定义后端共用一套机制，
     /// 新增后端只需 RegisterLoader(key, factory)，无需修改 ResLoadBackend 枚举或 switch 分支。
-    /// 枚举入口（Allocate(ResLoadBackend)、RegisterLoaderFactory(ResLoadBackend)）保留为兼容层。
+    /// 业务代码统一通过 <see cref="CreateScope(string)"/> / <see cref="CreateCustomScope"/> 获取作用域。
     /// </summary>
     public static partial class ResKit
     {
@@ -176,34 +176,12 @@ namespace StellarFramework.Res
         }
 
         /// <summary>
-        /// 兼容入口：按内置枚举注册（可覆盖内置后端实现）。
-        /// </summary>
-        public static void RegisterLoaderFactory(ResLoadBackend backend, ResLoaderFactory factory)
-        {
-            if (backend == ResLoadBackend.Default || backend == ResLoadBackend.Custom)
-            {
-                LogKit.LogError($"[ResKit] RegisterLoaderFactory failed: backend cannot be {backend}.");
-                return;
-            }
-
-            RegisterLoader(BackendToKey(backend), factory);
-        }
-
-        /// <summary>
-        /// 兼容入口：注册自定义字符串 key 加载器。
-        /// </summary>
-        public static void RegisterCustomLoader(string customKey, ResLoaderFactory factory)
-        {
-            RegisterLoader(customKey, factory);
-        }
-
-        /// <summary>
-        /// 取消某个自定义 Loader Key 的注册。
+        /// 取消指定 Loader Key 的注册。
         /// 已创建 Loader/Scope 不受影响，仍按原生命周期正常释放。
         /// </summary>
-        public static void UnregisterCustomLoader(string customKey)
+        public static void UnregisterLoader(string loaderKey)
         {
-            RegisterLoader(customKey, null);
+            RegisterLoader(loaderKey, null);
         }
 
         /// <summary>

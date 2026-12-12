@@ -21,8 +21,30 @@ namespace StellarFramework
     /// </remarks>
     public static class HttpImageDownload
     {
-        private const int MaxTextureCacheCount = 128;
-        private const int MaxSpriteCacheCount = 128;
+        private static int _maxTextureCacheCount = 128;
+        private static int _maxSpriteCacheCount = 128;
+
+        /// <summary>Texture2D 内存缓存最大条目数（最小为 1，默认 128）。调低时会立即按 LRU 裁剪。</summary>
+        public static int MaxTextureCacheCount
+        {
+            get => _maxTextureCacheCount;
+            set
+            {
+                _maxTextureCacheCount = Math.Max(1, value);
+                TrimTextureCacheIfNeeded();
+            }
+        }
+
+        /// <summary>Sprite 内存缓存最大条目数（最小为 1，默认 128）。调低时会立即按 LRU 裁剪。</summary>
+        public static int MaxSpriteCacheCount
+        {
+            get => _maxSpriteCacheCount;
+            set
+            {
+                _maxSpriteCacheCount = Math.Max(1, value);
+                TrimSpriteCacheIfNeeded();
+            }
+        }
 
         private sealed class CacheEntry<T> where T : UnityEngine.Object
         {
@@ -79,7 +101,8 @@ namespace StellarFramework
                 return null;
             }
 
-            string cacheKey = HttpKit.GenerateRequestKey("GET", imageUrl, null, snapshot);
+            string resolvedUrl = HttpKit.ResolveUrl(imageUrl);
+            string cacheKey = HttpKit.GenerateRequestKey("GET", resolvedUrl, null, snapshot);
             if (TryGetCachedTexture(cacheKey, out Texture2D cachedTexture))
             {
                 return cachedTexture;
@@ -98,7 +121,7 @@ namespace StellarFramework
                     WaiterCount = 1
                 };
                 OngoingTasks[cacheKey] = ongoing;
-                RunOngoingDownloadAsync(imageUrl, cacheKey, snapshot, ongoing).Forget();
+                RunOngoingDownloadAsync(resolvedUrl, cacheKey, snapshot, ongoing).Forget();
             }
 
             try
@@ -136,7 +159,8 @@ namespace StellarFramework
             RequestConfig snapshot = HttpKit.SnapshotRequestConfig(
                 config ?? new RequestConfig { autoInjectToken = false }, false);
             if (snapshot == null) return null;
-            string cacheKey = HttpKit.GenerateRequestKey("GET", imageUrl, null, snapshot);
+            string resolvedUrl = HttpKit.ResolveUrl(imageUrl);
+            string cacheKey = HttpKit.GenerateRequestKey("GET", resolvedUrl, null, snapshot);
             if (TryGetCachedSprite(cacheKey, out Sprite cachedSprite))
             {
                 return cachedSprite;
@@ -204,20 +228,6 @@ namespace StellarFramework
         }
 
         /// <summary>
-        /// 兼容旧参数顺序的 Image 重载。
-        /// </summary>
-        public static UniTask<bool> DownloadToImageAsync(string imageUrl, Image targetImage, bool setNativeSize = false)
-        {
-            return DownloadToImageAsync(targetImage, imageUrl, setNativeSize);
-        }
-
-        public static UniTask<bool> DownloadToImageAsync(string imageUrl, Image targetImage, bool setNativeSize,
-            RequestConfig config)
-        {
-            return DownloadToImageAsync(targetImage, imageUrl, setNativeSize, config);
-        }
-
-        /// <summary>
         /// 下载图片并赋给 RawImage。目标销毁时会自动取消等待。
         /// </summary>
         public static UniTask<bool> DownloadToRawImageAsync(RawImage targetRawImage, string imageUrl)
@@ -251,20 +261,6 @@ namespace StellarFramework
 
             targetRawImage.texture = texture;
             return true;
-        }
-
-        /// <summary>
-        /// 兼容旧参数顺序的 RawImage 重载。
-        /// </summary>
-        public static UniTask<bool> DownloadToRawImageAsync(string imageUrl, RawImage targetRawImage)
-        {
-            return DownloadToRawImageAsync(targetRawImage, imageUrl);
-        }
-
-        public static UniTask<bool> DownloadToRawImageAsync(string imageUrl, RawImage targetRawImage,
-            RequestConfig config)
-        {
-            return DownloadToRawImageAsync(targetRawImage, imageUrl, config);
         }
 #endif
 
@@ -322,7 +318,8 @@ namespace StellarFramework
             RequestConfig snapshot = HttpKit.SnapshotRequestConfig(
                 config ?? new RequestConfig { autoInjectToken = false }, false);
             if (snapshot == null) return;
-            string cacheKey = HttpKit.GenerateRequestKey("GET", imageUrl, null, snapshot);
+            string resolvedUrl = HttpKit.ResolveUrl(imageUrl);
+            string cacheKey = HttpKit.GenerateRequestKey("GET", resolvedUrl, null, snapshot);
             if (OngoingTasks.TryGetValue(cacheKey, out OngoingDownload ongoing))
             {
                 OngoingTasks.Remove(cacheKey);
@@ -493,50 +490,48 @@ namespace StellarFramework
 
         private static void TrimTextureCacheIfNeeded()
         {
-            if (TextureCache.Count <= MaxTextureCacheCount)
+            while (TextureCache.Count > _maxTextureCacheCount)
             {
-                return;
-            }
+                string lruKey = null;
+                long minTick = long.MaxValue;
 
-            string lruKey = null;
-            long minTick = long.MaxValue;
-
-            foreach (KeyValuePair<string, CacheEntry<Texture2D>> pair in TextureCache)
-            {
-                if (pair.Value == null)
+                foreach (KeyValuePair<string, CacheEntry<Texture2D>> pair in TextureCache)
                 {
-                    lruKey = pair.Key;
-                    break;
+                    if (pair.Value == null)
+                    {
+                        lruKey = pair.Key;
+                        break;
+                    }
+
+                    // 被 SpriteCache 引用的纹理不参与淘汰，
+                    // 否则 Sprite 会持有已销毁的纹理导致显示白屏（双缓存互相销毁）。
+                    if (IsTextureReferencedBySprite(pair.Value.Asset))
+                    {
+                        continue;
+                    }
+
+                    if (pair.Value.LastAccessTick < minTick)
+                    {
+                        minTick = pair.Value.LastAccessTick;
+                        lruKey = pair.Key;
+                    }
                 }
 
-                // 被 SpriteCache 引用的纹理不参与淘汰，
-                // 否则 Sprite 会持有已销毁的纹理导致显示白屏（双缓存互相销毁）。
-                if (IsTextureReferencedBySprite(pair.Value.Asset))
+                if (string.IsNullOrEmpty(lruKey))
                 {
-                    continue;
+                    return;
                 }
 
-                if (pair.Value.LastAccessTick < minTick)
+                if (TextureCache.TryGetValue(lruKey, out CacheEntry<Texture2D> entry))
                 {
-                    minTick = pair.Value.LastAccessTick;
-                    lruKey = pair.Key;
+                    if (entry?.Asset != null)
+                    {
+                        UnityEngine.Object.Destroy(entry.Asset);
+                    }
                 }
-            }
 
-            if (string.IsNullOrEmpty(lruKey))
-            {
-                return;
+                TextureCache.Remove(lruKey);
             }
-
-            if (TextureCache.TryGetValue(lruKey, out CacheEntry<Texture2D> entry))
-            {
-                if (entry?.Asset != null)
-                {
-                    UnityEngine.Object.Destroy(entry.Asset);
-                }
-            }
-
-            TextureCache.Remove(lruKey);
         }
 
         /// <summary>
@@ -563,43 +558,41 @@ namespace StellarFramework
 
         private static void TrimSpriteCacheIfNeeded()
         {
-            if (SpriteCache.Count <= MaxSpriteCacheCount)
+            while (SpriteCache.Count > _maxSpriteCacheCount)
             {
-                return;
-            }
+                string lruKey = null;
+                long minTick = long.MaxValue;
 
-            string lruKey = null;
-            long minTick = long.MaxValue;
-
-            foreach (KeyValuePair<string, CacheEntry<Sprite>> pair in SpriteCache)
-            {
-                if (pair.Value == null)
+                foreach (KeyValuePair<string, CacheEntry<Sprite>> pair in SpriteCache)
                 {
-                    lruKey = pair.Key;
-                    break;
+                    if (pair.Value == null)
+                    {
+                        lruKey = pair.Key;
+                        break;
+                    }
+
+                    if (pair.Value.LastAccessTick < minTick)
+                    {
+                        minTick = pair.Value.LastAccessTick;
+                        lruKey = pair.Key;
+                    }
                 }
 
-                if (pair.Value.LastAccessTick < minTick)
+                if (string.IsNullOrEmpty(lruKey))
                 {
-                    minTick = pair.Value.LastAccessTick;
-                    lruKey = pair.Key;
+                    return;
                 }
-            }
 
-            if (string.IsNullOrEmpty(lruKey))
-            {
-                return;
-            }
-
-            if (SpriteCache.TryGetValue(lruKey, out CacheEntry<Sprite> entry))
-            {
-                if (entry?.Asset != null)
+                if (SpriteCache.TryGetValue(lruKey, out CacheEntry<Sprite> entry))
                 {
-                    UnityEngine.Object.Destroy(entry.Asset);
+                    if (entry?.Asset != null)
+                    {
+                        UnityEngine.Object.Destroy(entry.Asset);
+                    }
                 }
-            }
 
-            SpriteCache.Remove(lruKey);
+                SpriteCache.Remove(lruKey);
+            }
         }
 
         private static async UniTaskVoid RunOngoingDownloadAsync(string imageUrl, string cacheKey,

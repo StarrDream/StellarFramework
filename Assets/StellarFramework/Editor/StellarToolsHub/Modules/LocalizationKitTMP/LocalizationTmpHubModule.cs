@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace StellarFramework.Editor.Modules
 {
-    [StellarTool("Localization TMP", "生产力", -14,
+    [StellarTool("Localization TMP", "框架核心", 8,
         RequiredAssemblyNames = new[]
         {
             "StellarFramework.LocalizationKit.TMP.Editor",

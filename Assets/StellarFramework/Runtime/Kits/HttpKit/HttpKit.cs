@@ -30,6 +30,12 @@ namespace StellarFramework
         public string responseText;
         /// <summary>失败原因；成功时通常为空。</summary>
         public string error;
+        /// <summary>结构化失败分类；成功时为 <see cref="HttpErrorKind.None"/>。</summary>
+        public HttpErrorKind errorKind;
+        /// <summary>原始二进制响应体（支持 Protobuf 或自定义协议）；无内容时为空或长度 0。</summary>
+        public byte[] responseBytes;
+        /// <summary>实际尝试发送的次数（含重试）。</summary>
+        public int attemptCount;
         /// <summary>响应头快照。</summary>
         public Dictionary<string, string> headers;
 
@@ -106,6 +112,12 @@ namespace StellarFramework
         public string requestScope;
         /// <summary>UnityWebRequest timeout，单位秒。</summary>
         public int timeout = 30;
+        /// <summary>调用方外部取消令牌（例如 MonoBehaviour.GetCancellationTokenOnDestroy()）。</summary>
+        public CancellationToken cancellationToken;
+        /// <summary>本次请求的重试策略；为 null 时使用 <see cref="HttpKit.GetDefaultRetryPolicy"/>。</summary>
+        public HttpRetryPolicy retryPolicy;
+        /// <summary>为 true 时跳过全局拦截器管线（适合拦截器内部发送刷新 Token 请求，避免重入）。</summary>
+        public bool skipInterceptors;
 
         /// <summary>创建默认请求配置。</summary>
         public RequestConfig()
@@ -136,6 +148,12 @@ namespace StellarFramework
         private string _authToken;
         private string _tokenType = "Bearer";
         private string _requestScope = string.Empty;
+        private long _sessionEpoch;
+        private string _baseUrl = string.Empty;
+        private HttpRetryPolicy _defaultRetryPolicy = HttpRetryPolicy.None;
+        private readonly Dictionary<string, string> _defaultHeaders =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<IHttpInterceptor> _interceptors = new List<IHttpInterceptor>();
 
         /// <summary>
         /// 获取运行时 HttpKit 实例；应用退出阶段可能返回 null。
@@ -223,8 +241,48 @@ namespace StellarFramework
         #region Token 管理
 
         /// <summary>
-        /// 设置全局认证 Token。
-        /// 默认以 "Bearer {token}" 形式自动注入请求。
+        /// 校验认证 Token 格式是否合法（非空白且不含 CR/LF 请求头注入字符）。
+        /// </summary>
+        public static bool IsValidAuthToken(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                return false;
+            }
+
+            return token.IndexOf('\r') < 0 && token.IndexOf('\n') < 0;
+        }
+
+        private static string NormalizeTokenOrNull(string token, string callerName)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                return null;
+            }
+
+            if (token.IndexOf('\r') >= 0 || token.IndexOf('\n') >= 0)
+            {
+                LogKit.LogError($"[HttpKit] {callerName} 拒绝非法 Token: 包含换行控制字符");
+                return null;
+            }
+
+            return token.Trim();
+        }
+
+        private static string NormalizeTokenType(string tokenType)
+        {
+            if (string.IsNullOrWhiteSpace(tokenType) ||
+                tokenType.IndexOf('\r') >= 0 || tokenType.IndexOf('\n') >= 0)
+            {
+                return "Bearer";
+            }
+
+            return tokenType.Trim();
+        }
+
+        /// <summary>
+        /// 设置全局认证 Token（适用于同账号刷新 Token）。
+        /// 默认以 "Bearer {token}" 形式自动注入请求；传入空白字符串等价于清除 Token。
         /// </summary>
         public static void SetAuthToken(string token, string tokenType = "Bearer")
         {
@@ -233,23 +291,79 @@ namespace StellarFramework
                 return;
             }
 
+            string normalizedToken = NormalizeTokenOrNull(token, nameof(SetAuthToken));
+            string normalizedType = NormalizeTokenType(tokenType);
             lock (instance._requestLock)
             {
-                instance._authToken = token;
-                instance._tokenType = tokenType;
+                instance._authToken = normalizedToken;
+                instance._tokenType = normalizedType;
+            }
+        }
+
+        /// <summary>
+        /// 仅在当前活动账号作用域与 <paramref name="expectedScope"/> 一致时原子刷新 Token。
+        /// 适用于 401 异步刷新场景：若刷新期间用户已登出或切换为新账号，旧账号的刷新结果会被拒绝，避免污染新账号会话。
+        /// </summary>
+        /// <returns>作用域匹配且 Token 合法并成功更新时返回 true。</returns>
+        public static bool TryRefreshAuthToken(string expectedScope, string newToken, string tokenType = "Bearer")
+        {
+            if (!TryGetInstance(out HttpKit instance))
+            {
+                return false;
+            }
+
+            string normalizedToken = NormalizeTokenOrNull(newToken, nameof(TryRefreshAuthToken));
+            if (string.IsNullOrEmpty(normalizedToken))
+            {
+                return false;
+            }
+
+            string normalizedType = NormalizeTokenType(tokenType);
+            string targetScope = expectedScope ?? string.Empty;
+            lock (instance._requestLock)
+            {
+                if (!string.Equals(instance._requestScope, targetScope, StringComparison.Ordinal))
+                {
+                    LogKit.LogWarning(
+                        $"[HttpKit] TryRefreshAuthToken 已忽略: 账号作用域已切换, Expected={targetScope}, Current={instance._requestScope}");
+                    return false;
+                }
+
+                instance._authToken = normalizedToken;
+                instance._tokenType = normalizedType;
+                return true;
             }
         }
 
         /// <summary>返回当前全局认证 Token。</summary>
         public static string GetAuthToken()
         {
-            return TryGetInstance(out HttpKit instance) ? instance._authToken : null;
+            if (!TryGetInstance(out HttpKit instance)) return null;
+            lock (instance._requestLock) return instance._authToken;
         }
 
-        /// <summary>清除全局认证 Token，并恢复 Bearer 类型。</summary>
+        /// <summary>返回当前全局请求作用域。</summary>
+        public static string GetRequestScope()
+        {
+            if (!TryGetInstance(out HttpKit instance)) return string.Empty;
+            lock (instance._requestLock) return instance._requestScope;
+        }
+
+        /// <summary>清除全局认证 Token，并恢复 Bearer 类型（不切换作用域；退出账号请优先调用 <see cref="Logout"/>）。</summary>
         public static void ClearAuthToken()
         {
             SetAuthToken(null);
+        }
+
+        /// <summary>
+        /// 原子退出当前账号会话：清空作用域与 Token、推进会话代次、默认取消所有旧会话在途请求并清空图片缓存，
+        /// 确保前账号任何残留重试或拦截器回调都不会影响后续登录的新账号。
+        /// </summary>
+        public static void Logout(bool cancelPendingRequests = true)
+        {
+            if (!TryGetInstance(out HttpKit instance)) return;
+            instance.ApplyAuthContext(string.Empty, null, "Bearer", cancelPendingRequests,
+                onlyWhenScopeChanges: false, forceEpochAdvance: true);
         }
 
         /// <summary>
@@ -259,7 +373,8 @@ namespace StellarFramework
         public static void SetRequestScope(string scope, bool cancelPendingRequests = true)
         {
             if (!TryGetInstance(out HttpKit instance)) return;
-            instance.ApplyAuthContext(scope, null, "Bearer", cancelPendingRequests, true);
+            instance.ApplyAuthContext(scope, null, "Bearer", cancelPendingRequests,
+                onlyWhenScopeChanges: true, forceEpochAdvance: false);
         }
 
         /// <summary>原子切换账号作用域与认证 Token，默认取消旧会话请求和图片下载并清理图片缓存。</summary>
@@ -267,23 +382,30 @@ namespace StellarFramework
             bool cancelPendingRequests = true)
         {
             if (!TryGetInstance(out HttpKit instance)) return;
-            instance.ApplyAuthContext(scope, token, tokenType, cancelPendingRequests, false);
+            instance.ApplyAuthContext(scope, token, tokenType, cancelPendingRequests,
+                onlyWhenScopeChanges: false, forceEpochAdvance: false);
         }
 
         private void ApplyAuthContext(string scope, string token, string tokenType, bool cancelPendingRequests,
-            bool onlyWhenScopeChanges)
+            bool onlyWhenScopeChanges, bool forceEpochAdvance)
         {
             CancellationTokenSource[] pending;
+            string normalizedToken = NormalizeTokenOrNull(token, nameof(SetAuthContext));
+            string normalizedType = NormalizeTokenType(tokenType);
             lock (_requestLock)
             {
                 scope = scope ?? string.Empty;
                 bool sameScope = string.Equals(_requestScope, scope, StringComparison.Ordinal);
-                if (sameScope && (onlyWhenScopeChanges ||
-                    (string.Equals(_authToken, token, StringComparison.Ordinal) &&
-                     string.Equals(_tokenType, tokenType, StringComparison.Ordinal)))) return;
+                if (!forceEpochAdvance && sameScope && (onlyWhenScopeChanges ||
+                    (string.Equals(_authToken, normalizedToken, StringComparison.Ordinal) &&
+                     string.Equals(_tokenType, normalizedType, StringComparison.Ordinal)))) return;
                 _requestScope = scope;
-                _authToken = token;
-                _tokenType = tokenType;
+                _authToken = normalizedToken;
+                _tokenType = normalizedType;
+                if (!sameScope || forceEpochAdvance)
+                {
+                    _sessionEpoch++;
+                }
                 pending = cancelPendingRequests
                     ? _activeCTS.Values.SelectMany(group => group).ToArray()
                     : Array.Empty<CancellationTokenSource>();
@@ -298,7 +420,157 @@ namespace StellarFramework
         /// <summary>当前是否配置了非空认证 Token。</summary>
         public static bool HasAuthToken()
         {
-            return TryGetInstance(out HttpKit instance) && !string.IsNullOrEmpty(instance._authToken);
+            if (!TryGetInstance(out HttpKit instance)) return false;
+            lock (instance._requestLock) return !string.IsNullOrEmpty(instance._authToken);
+        }
+
+        #endregion
+
+        #region 全局配置：BaseUrl / 默认请求头 / 拦截器 / 重试策略
+
+        /// <summary>
+        /// 配置全局 BaseUrl（例如 "https://api.example.com"）。
+        /// 相对路径（如 "v1/login" 或 "/v1/login"）会自动拼接 BaseUrl；绝对 URL 保持原样。
+        /// </summary>
+        public static void SetBaseUrl(string baseUrl)
+        {
+            if (!TryGetInstance(out HttpKit instance)) return;
+            lock (instance._requestLock)
+            {
+                instance._baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? string.Empty : baseUrl.Trim().TrimEnd('/');
+            }
+        }
+
+        /// <summary>返回当前全局 BaseUrl。</summary>
+        public static string GetBaseUrl()
+        {
+            if (!TryGetInstance(out HttpKit instance)) return string.Empty;
+            lock (instance._requestLock) return instance._baseUrl;
+        }
+
+        /// <summary>清除全局 BaseUrl。</summary>
+        public static void ClearBaseUrl()
+        {
+            SetBaseUrl(string.Empty);
+        }
+
+        /// <summary>
+        /// 按当前 BaseUrl 解析最终请求 URL。绝对 URL（包含 scheme://）原样返回。
+        /// </summary>
+        public static string ResolveUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return url;
+            }
+
+            string trimmed = url.Trim();
+            if (trimmed.Contains("://"))
+            {
+                return trimmed;
+            }
+
+            string baseUrl = GetBaseUrl();
+            return CombineBaseAndRelativeUrl(baseUrl, trimmed);
+        }
+
+        internal static string CombineBaseAndRelativeUrl(string baseUrl, string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return url;
+            }
+
+            string trimmed = url.Trim();
+            if (trimmed.Contains("://") || string.IsNullOrWhiteSpace(baseUrl))
+            {
+                return trimmed;
+            }
+
+            return $"{baseUrl.Trim().TrimEnd('/')}/{trimmed.TrimStart('/')}";
+        }
+
+        /// <summary>设置全局默认请求头（每次请求自动附带，单次请求的 RequestConfig.headers 可覆盖）。</summary>
+        public static void SetDefaultHeader(string name, string value)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !TryGetInstance(out HttpKit instance)) return;
+            lock (instance._requestLock)
+            {
+                instance._defaultHeaders[name.Trim()] = value ?? string.Empty;
+            }
+        }
+
+        /// <summary>移除指定全局默认请求头。</summary>
+        public static void RemoveDefaultHeader(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !TryGetInstance(out HttpKit instance)) return;
+            lock (instance._requestLock)
+            {
+                instance._defaultHeaders.Remove(name.Trim());
+            }
+        }
+
+        /// <summary>清空全部全局默认请求头。</summary>
+        public static void ClearDefaultHeaders()
+        {
+            if (!TryGetInstance(out HttpKit instance)) return;
+            lock (instance._requestLock)
+            {
+                instance._defaultHeaders.Clear();
+            }
+        }
+
+        /// <summary>注册全局请求/响应拦截器；重复注册同一实例会被忽略。</summary>
+        public static void AddInterceptor(IHttpInterceptor interceptor)
+        {
+            if (interceptor == null || !TryGetInstance(out HttpKit instance)) return;
+            lock (instance._requestLock)
+            {
+                if (!instance._interceptors.Contains(interceptor))
+                {
+                    instance._interceptors.Add(interceptor);
+                }
+            }
+        }
+
+        /// <summary>移除指定全局拦截器。</summary>
+        public static void RemoveInterceptor(IHttpInterceptor interceptor)
+        {
+            if (interceptor == null || !TryGetInstance(out HttpKit instance)) return;
+            lock (instance._requestLock)
+            {
+                instance._interceptors.Remove(interceptor);
+            }
+        }
+
+        /// <summary>清空全部全局拦截器。</summary>
+        public static void ClearInterceptors()
+        {
+            if (!TryGetInstance(out HttpKit instance)) return;
+            lock (instance._requestLock)
+            {
+                instance._interceptors.Clear();
+            }
+        }
+
+        /// <summary>配置全局默认重试策略；传入 null 等价于禁用默认重试。</summary>
+        public static void SetDefaultRetryPolicy(HttpRetryPolicy policy)
+        {
+            if (!TryGetInstance(out HttpKit instance)) return;
+            lock (instance._requestLock)
+            {
+                instance._defaultRetryPolicy = policy ?? HttpRetryPolicy.None;
+            }
+        }
+
+        /// <summary>返回当前全局默认重试策略。</summary>
+        public static HttpRetryPolicy GetDefaultRetryPolicy()
+        {
+            if (!TryGetInstance(out HttpKit instance)) return HttpRetryPolicy.None;
+            lock (instance._requestLock)
+            {
+                return instance._defaultRetryPolicy ?? HttpRetryPolicy.None;
+            }
         }
 
         #endregion
@@ -308,9 +580,13 @@ namespace StellarFramework
         /// <summary>
         /// 将远端文件直接下载到指定磁盘路径。
         /// </summary>
-        /// <remarks>会自动创建父目录。任一网络/协议/IO/取消失败都会返回 false。</remarks>
+        /// <remarks>
+        /// 自动创建父目录；先流式写入临时文件 <c>.tmp</c>，成功后原子替换目标路径，避免中断导致目标文件损坏。
+        /// 开启 <paramref name="resumeIfPartial"/> 时，若存在未完成的 <c>.tmp</c> 文件会发送 Range 请求续传。
+        /// </remarks>
         public static async UniTask<bool> DownloadFileAsync(string url, string savePath,
-            Action<float> onProgress = null, int timeout = 60)
+            Action<float> onProgress = null, int timeout = 60,
+            CancellationToken cancellationToken = default, bool resumeIfPartial = false)
         {
             if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(savePath))
             {
@@ -318,6 +594,7 @@ namespace StellarFramework
                 return false;
             }
 
+            string resolvedUrl = ResolveUrl(url);
             string dir = Path.GetDirectoryName(savePath);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
             {
@@ -332,41 +609,160 @@ namespace StellarFramework
                 }
             }
 
-            using UnityWebRequest request = UnityWebRequest.Get(url);
-            request.downloadHandler = new DownloadHandlerFile(savePath);
-            request.timeout = timeout;
+            string tempPath = savePath + ".tmp";
+            long existingLength = 0;
+            if (resumeIfPartial && File.Exists(tempPath))
+            {
+                existingLength = new FileInfo(tempPath).Length;
+            }
+            else if (!resumeIfPartial && File.Exists(tempPath))
+            {
+                TryDeleteFile(tempPath);
+            }
 
             IProgress<float> progress = onProgress != null ? Progress.Create<float>(onProgress) : null;
+            UnityWebRequest.Result requestResult;
+            long responseCode;
+            string requestError;
 
             try
             {
-                await request.SendWebRequest().ToUniTask(progress: progress);
-                if (request.result != UnityWebRequest.Result.Success)
+                using (UnityWebRequest request = UnityWebRequest.Get(resolvedUrl))
+                using (var fileHandler = new StreamingFileDownloadHandler(request, tempPath, existingLength > 0))
                 {
-                    LogKit.LogError($"[HttpKit] 文件下载失败 | URL={url} | Error={request.error}");
+                    request.downloadHandler = fileHandler;
+                    request.timeout = timeout;
+                    if (existingLength > 0)
+                    {
+                        request.SetRequestHeader("Range", $"bytes={existingLength}-");
+                    }
+
+                    await request.SendWebRequest().ToUniTask(progress: progress, cancellationToken: cancellationToken);
+                    requestResult = request.result;
+                    responseCode = request.responseCode;
+                    requestError = request.error;
+                }
+
+                if (requestResult != UnityWebRequest.Result.Success)
+                {
+                    LogKit.LogError($"[HttpKit] 文件下载失败 | URL={resolvedUrl} | Code={responseCode} | Error={requestError}");
+                    if (!resumeIfPartial) TryDeleteFile(tempPath);
                     return false;
                 }
 
+                if (File.Exists(savePath))
+                {
+                    File.Delete(savePath);
+                }
+                File.Move(tempPath, savePath);
                 return true;
             }
             catch (OperationCanceledException)
             {
-                LogKit.LogWarning($"[HttpKit] 文件下载被取消 | URL={url}");
+                if (!resumeIfPartial) TryDeleteFile(tempPath);
+                LogKit.LogWarning($"[HttpKit] 文件下载被取消 | URL={resolvedUrl}");
                 return false;
             }
             catch (Exception ex)
             {
-                LogKit.LogError($"[HttpKit] 文件下载异常 | URL={url} | Exception={ex.Message}");
+                if (!resumeIfPartial) TryDeleteFile(tempPath);
+                LogKit.LogError($"[HttpKit] 文件下载异常 | URL={resolvedUrl} | Exception={ex.Message}");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 受管流式文件下载处理器。
+        /// 相比 Unity 内置 DownloadHandlerFile，确保 Dispose 时同步释放 Windows 文件句柄，并原生支持 206 续传与 200 覆盖切换。
+        /// </summary>
+        private sealed class StreamingFileDownloadHandler : DownloadHandlerScript
+        {
+            private readonly UnityWebRequest _request;
+            private readonly string _targetPath;
+            private readonly bool _requestedResume;
+            private FileStream _stream;
+            private bool _disposed;
+
+            public StreamingFileDownloadHandler(UnityWebRequest request, string targetPath, bool requestedResume)
+                : base(new byte[64 * 1024])
+            {
+                _request = request;
+                _targetPath = targetPath;
+                _requestedResume = requestedResume;
+            }
+
+            protected override bool ReceiveData(byte[] data, int dataLength)
+            {
+                if (data == null || dataLength <= 0 || _disposed)
+                {
+                    return true;
+                }
+
+                EnsureStreamOpen();
+                _stream.Write(data, 0, dataLength);
+                return true;
+            }
+
+            protected override void CompleteContent()
+            {
+                EnsureStreamOpen();
+                CloseStream();
+            }
+
+            public new void Dispose()
+            {
+                if (!_disposed)
+                {
+                    _disposed = true;
+                    CloseStream();
+                }
+
+                base.Dispose();
+            }
+
+            private void EnsureStreamOpen()
+            {
+                if (_stream != null) return;
+                bool append = _requestedResume && _request.responseCode == 206;
+                FileMode mode = append ? FileMode.Append : FileMode.Create;
+                _stream = new FileStream(_targetPath, mode, FileAccess.Write, FileShare.None, 64 * 1024);
+            }
+
+            private void CloseStream()
+            {
+                if (_stream == null) return;
+                try
+                {
+                    _stream.Flush();
+                    _stream.Dispose();
+                }
+                finally
+                {
+                    _stream = null;
+                }
+            }
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         #endregion
 
         #region 核心异步逻辑
 
-        private async UniTask<HttpResponse> SendRequestAsync(string method, string url, string body,
+        private UniTask<HttpResponse> SendRequestAsync(string method, string url, string body,
             RequestConfig config)
+        {
+            return SendRequestInternalAsync(method, url, body, null, config, includeJsonHeaders: true);
+        }
+
+        private async UniTask<HttpResponse> SendRequestInternalAsync(string method, string url, string body,
+            byte[] bodyBytes, RequestConfig config, bool includeJsonHeaders)
         {
             if (string.IsNullOrEmpty(url))
             {
@@ -374,6 +770,7 @@ namespace StellarFramework
                 return new HttpResponse
                 {
                     isSuccess = false,
+                    errorKind = HttpErrorKind.Unknown,
                     error = "URL is null or empty"
                 };
             }
@@ -384,80 +781,233 @@ namespace StellarFramework
                 return new HttpResponse
                 {
                     isSuccess = false,
+                    errorKind = HttpErrorKind.Unknown,
                     error = "RequestConfig is null"
                 };
             }
 
+            string resolvedUrl = ResolveUrl(url);
             // The same snapshot is used by deduplication and UnityWebRequest. Reusing or
             // modifying a RequestConfig, or switching tokens, cannot change an in-flight request.
-            config = CaptureConfig(config);
+            RequestConfig snapshot = CaptureConfig(config, includeJsonHeaders);
             method = method.ToUpperInvariant();
-            string requestKey = GenerateRequestKey(method, url, body, config);
-            CancellationTokenSource cts = new CancellationTokenSource();
-            if (!TryAddPendingRequest(requestKey, cts, config.preventDuplicate))
+            string identityPayload = bodyBytes != null
+                ? ComputeStableBytesHash(bodyBytes)
+                : body;
+            string requestKey = GenerateRequestKey(method, resolvedUrl, identityPayload, snapshot);
+            CancellationTokenSource internalCts = new CancellationTokenSource();
+            if (!TryAddPendingRequest(requestKey, internalCts, snapshot.preventDuplicate))
             {
-                cts.Dispose();
-                LogKit.LogWarning($"[HttpKit] 拦截重复请求 | Key={requestKey} | Method={method} | URL={url}");
+                internalCts.Dispose();
+                LogKit.LogWarning($"[HttpKit] 拦截重复请求 | Key={requestKey} | Method={method} | URL={resolvedUrl}");
                 return new HttpResponse
                 {
                     isSuccess = false,
+                    errorKind = HttpErrorKind.DuplicateRejected,
                     error = "Request is pending (Duplicate)",
                     responseCode = 0
                 };
             }
 
+            CancellationTokenSource linkedCts = snapshot.cancellationToken.CanBeCanceled
+                ? CancellationTokenSource.CreateLinkedTokenSource(internalCts.Token, snapshot.cancellationToken)
+                : null;
+            CancellationToken effectiveToken = linkedCts != null ? linkedCts.Token : internalCts.Token;
+
+            IHttpInterceptor[] interceptors = snapshot.skipInterceptors
+                ? Array.Empty<IHttpInterceptor>()
+                : SnapshotInterceptors();
+
+            long capturedEpoch;
+            lock (_requestLock)
+            {
+                capturedEpoch = _sessionEpoch;
+            }
+
+            HttpRequestContext context = null;
+            context = new HttpRequestContext(
+                method,
+                resolvedUrl,
+                body,
+                bodyBytes,
+                snapshot,
+                capturedEpoch,
+                resendToken => ExecuteSingleWithRetryAsync(
+                    context,
+                    resendToken.CanBeCanceled ? resendToken : effectiveToken,
+                    refreshAuthHeader: true));
+
+            try
+            {
+                for (int i = 0; i < interceptors.Length; i++)
+                {
+                    await interceptors[i].OnBeforeSendAsync(context, effectiveToken);
+                }
+
+                HttpResponse response = await ExecuteSingleWithRetryAsync(context, effectiveToken, refreshAuthHeader: false);
+
+                for (int i = interceptors.Length - 1; i >= 0; i--)
+                {
+                    response = await interceptors[i].OnAfterReceiveAsync(context, response, effectiveToken)
+                               ?? response;
+                }
+
+                return response;
+            }
+            catch (OperationCanceledException)
+            {
+                return new HttpResponse
+                {
+                    isSuccess = false,
+                    errorKind = HttpErrorKind.Cancelled,
+                    error = "Request Cancelled",
+                    attemptCount = context.Attempt + 1
+                };
+            }
+            catch (Exception ex)
+            {
+                LogKit.LogError($"[HttpKit] 拦截器或管线异常 | Method={method} | URL={resolvedUrl} | Exception={ex.Message}");
+                return new HttpResponse
+                {
+                    isSuccess = false,
+                    errorKind = HttpErrorKind.Unknown,
+                    error = ex.Message,
+                    attemptCount = context.Attempt + 1
+                };
+            }
+            finally
+            {
+                RemovePendingRequest(requestKey, internalCts);
+                linkedCts?.Dispose();
+                internalCts.Dispose();
+            }
+        }
+
+        private async UniTask<HttpResponse> ExecuteSingleWithRetryAsync(
+            HttpRequestContext context,
+            CancellationToken token,
+            bool refreshAuthHeader)
+        {
+            HttpRetryPolicy policy = context.Config.retryPolicy ?? GetDefaultRetryPolicy();
+            int attempt = 0;
+            while (true)
+            {
+                if (!IsSessionEpochCurrent(context.SessionEpoch))
+                {
+                    return new HttpResponse
+                    {
+                        isSuccess = false,
+                        errorKind = HttpErrorKind.Cancelled,
+                        error = "Request Cancelled",
+                        attemptCount = attempt
+                    };
+                }
+
+                context.Attempt = attempt;
+                if (refreshAuthHeader)
+                {
+                    ApplyLatestAuthHeader(context);
+                }
+
+                HttpResponse response = await SendOneAttemptAsync(context, token);
+                response.attemptCount = attempt + 1;
+
+                if (policy == null || !policy.ShouldRetry(response, attempt))
+                {
+                    return response;
+                }
+
+                float delaySeconds = policy.GetDelaySeconds(attempt);
+                attempt++;
+                if (delaySeconds > 0f)
+                {
+                    try
+                    {
+                        await UniTask.Delay(TimeSpan.FromSeconds(delaySeconds), DelayType.UnscaledDeltaTime,
+                            PlayerLoopTiming.Update, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return new HttpResponse
+                        {
+                            isSuccess = false,
+                            errorKind = HttpErrorKind.Cancelled,
+                            error = "Request Cancelled",
+                            attemptCount = attempt
+                        };
+                    }
+                }
+            }
+        }
+
+        private async UniTask<HttpResponse> SendOneAttemptAsync(HttpRequestContext context, CancellationToken token)
+        {
             HttpResponse response = new HttpResponse();
             UnityWebRequest request = null;
 
             try
             {
-                request = CreateWebRequest(method, url, body, config);
+                request = CreateWebRequest(context.Method, context.Url, context.Body, context.BodyBytes, context.Config);
 
-                IProgress<float> progress = config.onProgress != null
-                    ? Progress.Create<float>(config.onProgress)
+                IProgress<float> progress = context.Config.onProgress != null
+                    ? Progress.Create<float>(context.Config.onProgress)
                     : null;
 
-                await request.SendWebRequest().ToUniTask(progress: progress, cancellationToken: cts.Token);
+                await request.SendWebRequest().ToUniTask(progress: progress, cancellationToken: token);
                 response = ProcessResponse(request);
 
                 if (!response.isSuccess)
                 {
                     LogKit.LogWarning(
-                        $"[HttpKit] 请求失败 | Method={method} | URL={url} | Code={response.responseCode} | Error={response.error}");
+                        $"[HttpKit] 请求失败 | Method={context.Method} | URL={context.Url} | Code={response.responseCode} | Kind={response.errorKind} | Error={response.error}");
                 }
             }
             catch (OperationCanceledException)
             {
                 response.isSuccess = false;
+                response.errorKind = HttpErrorKind.Cancelled;
                 response.error = "Request Cancelled";
-                LogKit.Log($"[HttpKit] 请求已取消 | Method={method} | URL={url}");
+                LogKit.Log($"[HttpKit] 请求已取消 | Method={context.Method} | URL={context.Url}");
             }
             catch (UnityWebRequestException uwrEx)
             {
                 response = ProcessResponse(uwrEx.UnityWebRequest);
-                LogKit.LogError($"[HttpKit] 网络异常 | Method={method} | URL={url} | Exception={uwrEx.Message}");
+                if (response.errorKind == HttpErrorKind.ProtocolError)
+                {
+                    // 4xx/5xx 协议响应常被拦截器（如 401 刷新 Token）或重试策略恢复，使用 Warning 避免误报红错。
+                    LogKit.LogWarning(
+                        $"[HttpKit] HTTP 协议失败 | Method={context.Method} | URL={context.Url} | Code={response.responseCode} | Error={response.error}");
+                }
+                else
+                {
+                    LogKit.LogError($"[HttpKit] 网络异常 | Method={context.Method} | URL={context.Url} | Exception={uwrEx.Message}");
+                }
             }
             catch (Exception ex)
             {
                 response.isSuccess = false;
+                response.errorKind = HttpErrorKind.Unknown;
                 response.error = ex.Message;
-                LogKit.LogError($"[HttpKit] 未知异常 | Method={method} | URL={url} | Exception={ex.Message}");
+                LogKit.LogError($"[HttpKit] 未知异常 | Method={context.Method} | URL={context.Url} | Exception={ex.Message}");
             }
             finally
             {
-                RemovePendingRequest(requestKey, cts);
-                cts.Dispose();
                 request?.Dispose();
             }
 
             return response;
         }
 
-        private UnityWebRequest CreateWebRequest(string method, string url, string body, RequestConfig config)
+        private UnityWebRequest CreateWebRequest(string method, string url, string body, byte[] bodyBytes,
+            RequestConfig config)
         {
             UnityWebRequest request = new UnityWebRequest(url, method);
 
-            if (!string.IsNullOrEmpty(body))
+            if (bodyBytes != null && bodyBytes.Length > 0)
+            {
+                request.uploadHandler = new UploadHandlerRaw(bodyBytes);
+            }
+            else if (!string.IsNullOrEmpty(body))
             {
                 byte[] bodyRaw = Encoding.UTF8.GetBytes(body);
                 request.uploadHandler = new UploadHandlerRaw(bodyRaw);
@@ -483,13 +1033,16 @@ namespace StellarFramework
                 return new HttpResponse
                 {
                     isSuccess = false,
+                    errorKind = HttpErrorKind.Unknown,
                     error = "Request object is null"
                 };
             }
 
+            byte[] rawData = request.downloadHandler?.data;
             HttpResponse response = new HttpResponse
             {
                 responseCode = request.responseCode,
+                responseBytes = rawData,
                 responseText = request.downloadHandler?.text ?? string.Empty
             };
 
@@ -501,10 +1054,28 @@ namespace StellarFramework
             {
                 response.isSuccess = false;
                 response.error = request.error;
+                if (isProtocolError)
+                {
+                    response.errorKind = HttpErrorKind.ProtocolError;
+                }
+                else if (isDataError)
+                {
+                    response.errorKind = HttpErrorKind.DataError;
+                }
+                else if (!string.IsNullOrEmpty(request.error) &&
+                         request.error.IndexOf("timeout", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    response.errorKind = HttpErrorKind.Timeout;
+                }
+                else
+                {
+                    response.errorKind = HttpErrorKind.NetworkError;
+                }
             }
             else
             {
                 response.isSuccess = true;
+                response.errorKind = HttpErrorKind.None;
             }
 
             Dictionary<string, string> responseHeaders = request.GetResponseHeaders();
@@ -519,6 +1090,41 @@ namespace StellarFramework
             return response;
         }
 
+        private IHttpInterceptor[] SnapshotInterceptors()
+        {
+            lock (_requestLock)
+            {
+                return _interceptors.Count == 0 ? Array.Empty<IHttpInterceptor>() : _interceptors.ToArray();
+            }
+        }
+
+        private bool IsSessionEpochCurrent(long capturedEpoch)
+        {
+            lock (_requestLock)
+            {
+                return _sessionEpoch == capturedEpoch;
+            }
+        }
+
+        private void ApplyLatestAuthHeader(HttpRequestContext context)
+        {
+            if (context?.Config == null) return;
+            lock (_requestLock)
+            {
+                // 仅当会话代次未变且作用域一致时才刷新 Authorization，严禁跨账号读取新账号 Token。
+                if (_sessionEpoch != context.SessionEpoch ||
+                    !string.Equals(_requestScope, context.RequestScope, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                if (!string.IsNullOrEmpty(_authToken))
+                {
+                    context.Config.headers["Authorization"] = $"{_tokenType} {_authToken}";
+                }
+            }
+        }
+
         internal static RequestConfig SnapshotRequestConfig(RequestConfig config, bool includeJsonHeaders)
         {
             return TryGetInstance(out HttpKit instance) ? instance.CaptureConfig(config, includeJsonHeaders) : null;
@@ -531,13 +1137,28 @@ namespace StellarFramework
                 autoInjectToken = false,
                 preventDuplicate = config.preventDuplicate,
                 timeout = config.timeout,
-                onProgress = config.onProgress
+                onProgress = config.onProgress,
+                cancellationToken = config.cancellationToken,
+                retryPolicy = config.retryPolicy,
+                skipInterceptors = config.skipInterceptors
             };
             if (includeJsonHeaders)
             {
                 snapshot.headers["Content-Type"] = "application/json";
                 snapshot.headers["Accept"] = "application/json";
             }
+
+            lock (_requestLock)
+            {
+                if (includeJsonHeaders)
+                {
+                    foreach (KeyValuePair<string, string> header in _defaultHeaders)
+                    {
+                        snapshot.headers[header.Key] = header.Value;
+                    }
+                }
+            }
+
             if (config.headers != null)
                 foreach (KeyValuePair<string, string> header in config.headers)
                     snapshot.headers[header.Key] = header.Value;
@@ -588,7 +1209,8 @@ namespace StellarFramework
 
         public void CancelRequest(string url, RequestConfig config, string method = "GET", string body = null)
         {
-            string key = GenerateRequestKey(method, url, body, CaptureConfig(config ?? new RequestConfig()));
+            string resolvedUrl = ResolveUrl(url);
+            string key = GenerateRequestKey(method, resolvedUrl, body, CaptureConfig(config ?? new RequestConfig()));
 
             CancellationTokenSource[] ctsList;
             lock (_requestLock)
@@ -629,13 +1251,36 @@ namespace StellarFramework
 
         #region Public API - Async
 
-        /// <summary>使用完整配置发送请求，包括账号作用域、去重、认证头和取消匹配。</summary>
+        /// <summary>使用完整配置发送文本/JSON 请求，包括账号作用域、去重、拦截器、重试、认证头和取消匹配。</summary>
         public static UniTask<HttpResponse> SendAsync(string method, string url, string body = null,
             RequestConfig config = null)
         {
             if (string.IsNullOrWhiteSpace(method)) throw new ArgumentException("HTTP method is required", nameof(method));
             return TryGetInstance(out HttpKit instance)
                 ? instance.SendRequestAsync(method, url, body, config ?? new RequestConfig())
+                : UniTask.FromResult(CreateUnavailableResponse());
+        }
+
+        /// <summary>
+        /// 发送二进制载荷请求（适用于 Protobuf 等二进制协议），返回包含 <see cref="HttpResponse.responseBytes"/> 的响应。
+        /// </summary>
+        public static UniTask<HttpResponse> SendBytesAsync(string method, string url, byte[] bodyBytes,
+            RequestConfig config = null)
+        {
+            if (string.IsNullOrWhiteSpace(method)) throw new ArgumentException("HTTP method is required", nameof(method));
+            RequestConfig effective = config ?? new RequestConfig();
+            if (effective.headers == null)
+            {
+                effective.headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (!effective.headers.ContainsKey("Content-Type"))
+            {
+                effective.headers["Content-Type"] = "application/octet-stream";
+            }
+
+            return TryGetInstance(out HttpKit instance)
+                ? instance.SendRequestInternalAsync(method, url, null, bodyBytes, effective, includeJsonHeaders: false)
                 : UniTask.FromResult(CreateUnavailableResponse());
         }
 
@@ -839,8 +1484,17 @@ namespace StellarFramework
                 return "0";
             }
 
+            return ComputeStableBytesHash(Encoding.UTF8.GetBytes(body));
+        }
+
+        private static string ComputeStableBytesHash(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0)
+            {
+                return "0";
+            }
+
             using SHA256 sha256 = SHA256.Create();
-            byte[] bytes = Encoding.UTF8.GetBytes(body);
             byte[] hash = sha256.ComputeHash(bytes);
             return BitConverter.ToString(hash).Replace("-", string.Empty);
         }
@@ -850,6 +1504,7 @@ namespace StellarFramework
             return new HttpResponse
             {
                 isSuccess = false,
+                errorKind = HttpErrorKind.Unavailable,
                 error = "HttpKit is unavailable during shutdown or disposal"
             };
         }

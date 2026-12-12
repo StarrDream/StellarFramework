@@ -35,6 +35,22 @@ namespace StellarFramework.Bindable
     }
 
     /// <summary>
+    /// 只读可绑定字典契约。
+    /// 调用方可以按键读取、遍历键值对并订阅结构变化，但不能通过该接口修改字典内容。
+    /// </summary>
+    /// <typeparam name="K">键类型。</typeparam>
+    /// <typeparam name="V">值类型。</typeparam>
+    public interface IReadOnlyBindableDictionary<K, V> : IReadOnlyDictionary<K, V>
+    {
+        /// <summary>
+        /// 订阅字典结构变化。
+        /// </summary>
+        /// <param name="onDictChanged">变化回调。</param>
+        /// <returns>可手动注销或绑定 Unity 生命周期的句柄。</returns>
+        IUnRegister Register(Action<DictEvent<K, V>> onDictChanged);
+    }
+
+    /// <summary>
     /// 带同步变化通知的轻量字典。
     /// </summary>
     /// <remarks>
@@ -44,7 +60,7 @@ namespace StellarFramework.Bindable
     /// <typeparam name="K">键类型。</typeparam>
     /// <typeparam name="V">值类型。</typeparam>
     [Serializable]
-    public class BindableDictionary<K, V> : IEnumerable<KeyValuePair<K, V>>
+    public class BindableDictionary<K, V> : IReadOnlyBindableDictionary<K, V>
     {
         private readonly Dictionary<K, V> _dict = new Dictionary<K, V>();
         private ObserverNode _head;
@@ -58,6 +74,9 @@ namespace StellarFramework.Bindable
         public ICollection<K> Keys => _dict.Keys;
         /// <summary>底层字典的值集合视图。</summary>
         public ICollection<V> Values => _dict.Values;
+
+        IEnumerable<K> IReadOnlyDictionary<K, V>.Keys => _dict.Keys;
+        IEnumerable<V> IReadOnlyDictionary<K, V>.Values => _dict.Values;
 
         /// <summary>
         /// 读取或设置指定键。

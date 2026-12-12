@@ -19,7 +19,7 @@ namespace StellarFramework.Editor.Modules
     public class EventKitTrackerHubModule : ToolModule
     {
         public override string Icon => "d_EventSystem Icon";
-        public override string Description => "实时监控 EventKit 中所有活跃的结构体事件与枚举事件，定位事件流转与监听者泄漏。";
+        public override string Description => "实时监控 EventKit 中所有活跃的强类型事件，定位事件流转与监听者泄漏。";
 
         private bool _autoRefresh = true;
         private Vector2 _scrollPosition;
@@ -31,14 +31,12 @@ namespace StellarFramework.Editor.Modules
 
         // 反射缓存
         private Type _typeEventBoxGeneric;
-        private Type _enumEventBoxGeneric;
-        private List<Type> _allEnumTypesCache;
         private bool _reflectionInitialized;
 
         private class EventSnapshot
         {
             public string EventName;
-            public string EventCategory; // "TypeEvent" 或 "EnumEvent"
+            public string EventCategory; // "TypeEvent"
             public int ListenerCount;
             public List<ListenerSnapshot> Listeners = new List<ListenerSnapshot>();
         }
@@ -62,30 +60,9 @@ namespace StellarFramework.Editor.Modules
 
             try
             {
-                // 1. 获取 TypeEvent 的 EventBox<T>
+                // 获取 TypeEvent 的 EventBox<T>
                 _typeEventBoxGeneric = typeof(GlobalTypeEvent).GetNestedType("EventBox`1", BindingFlags.NonPublic);
-
-                // 2. 获取 EnumEvent 的 EventBox<T>
-                _enumEventBoxGeneric = typeof(GlobalEnumEvent).GetNestedType("EventBox`1", BindingFlags.NonPublic);
-
-                // 3. 缓存所有用户程序集中的 Enum 类型 (排除 Unity 和 System 底层)
-                _allEnumTypesCache = new List<Type>();
-                var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-                foreach (var assembly in assemblies)
-                {
-                    string name = assembly.GetName().Name;
-                    if (name.StartsWith("System") || name.StartsWith("Unity") || name.StartsWith("mscorlib") ||
-                        name.StartsWith("Mono"))
-                        continue;
-
-                    var types = assembly.GetTypes();
-                    foreach (var t in types)
-                    {
-                        if (t.IsEnum) _allEnumTypesCache.Add(t);
-                    }
-                }
-
-                _reflectionInitialized = true;
+                _reflectionInitialized = _typeEventBoxGeneric != null;
             }
             catch (Exception e)
             {
@@ -147,7 +124,6 @@ namespace StellarFramework.Editor.Modules
         {
             _snapshots.Clear();
             ScanTypeEvents();
-            ScanEnumEvents();
 
             // 排序：按监听者数量降序，再按名称升序
             _snapshots.Sort((a, b) =>
@@ -229,54 +205,6 @@ namespace StellarFramework.Editor.Modules
             }
         }
 #endif
-
-        private void ScanEnumEvents()
-        {
-            if (_enumEventBoxGeneric == null || _allEnumTypesCache == null) return;
-
-            foreach (var enumType in _allEnumTypesCache)
-            {
-                try
-                {
-                    Type boxType = _enumEventBoxGeneric.MakeGenericType(enumType);
-                    FieldInfo tableField = boxType.GetField("EventTable", BindingFlags.Public | BindingFlags.Static);
-                    if (tableField == null) continue;
-
-                    IDictionary table = tableField.GetValue(null) as IDictionary;
-                    if (table != null && table.Count > 0)
-                    {
-                        foreach (DictionaryEntry kvp in table)
-                        {
-                            Delegate del = kvp.Value as Delegate;
-                            if (del != null)
-                            {
-                                var invList = del.GetInvocationList();
-                                if (invList.Length > 0)
-                                {
-                                    var snapshot = new EventSnapshot
-                                    {
-                                        EventName = $"{enumType.Name}.{kvp.Key}",
-                                        EventCategory = "EnumEvent",
-                                        ListenerCount = invList.Length
-                                    };
-
-                                    foreach (var d in invList)
-                                    {
-                                        snapshot.Listeners.Add(CreateListenerSnapshot(d));
-                                    }
-
-                                    _snapshots.Add(snapshot);
-                                }
-                            }
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                    // 忽略异常
-                }
-            }
-        }
 
         private ListenerSnapshot CreateListenerSnapshot(Delegate d)
         {

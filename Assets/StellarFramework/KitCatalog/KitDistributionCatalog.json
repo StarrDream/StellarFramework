@@ -37,34 +37,6 @@
       ]
     },
     {
-      "id": "actionkit.tools",
-      "displayName": "ActionKit.Tools",
-      "kind": "tooling",
-      "availability": "available",
-      "output": "StellarFramework-ActionKit-Tools.unitypackage",
-      "sourcePaths": [
-        "Assets/StellarFramework/Editor/StellarToolsHub/Modules/ActionKit"
-      ],
-      "requiredProfileIds": [
-        "actionkit",
-        "toolshub.core"
-      ],
-      "requiredKits": [
-        "ActionKit",
-        "ToolsHub.Core"
-      ],
-      "requiredUpm": [
-        "com.cysharp.unitask"
-      ],
-      "optionalCapabilities": [
-        "ActionDiagnostics"
-      ],
-      "excludedCapabilities": [
-        "PlayerRuntime"
-      ],
-      "maturity": "stable"
-    },
-    {
       "id": "bindablekit",
       "displayName": "BindableKit",
       "kind": "kit-with-dependencies",
@@ -122,7 +94,7 @@
         "HybridCLR",
         "CodeHotUpdate"
       ],
-      "maturity": "rc",
+      "maturity": "stable",
       "documentationPaths": [
         "Assets/StellarFramework/FrameworkDoc/02-Kits/HttpKit"
       ]
@@ -155,7 +127,7 @@
         "HybridCLR",
         "CodeHotUpdate"
       ],
-      "maturity": "rc",
+      "maturity": "stable",
       "documentationPaths": [
         "Assets/StellarFramework/FrameworkDoc/02-Kits/HttpKit"
       ]
@@ -1452,7 +1424,9 @@
       "output": "StellarFramework-ToolsHub-Core.unitypackage",
       "sourcePaths": [
         "Assets/StellarFramework/Editor/StellarToolsHub/StellarFramework.Editor.asmdef",
+        "Assets/StellarFramework/Editor/StellarToolsHub/AISkills",
         "Assets/StellarFramework/Editor/StellarToolsHub/Core",
+        "Assets/StellarFramework/Editor/StellarToolsHub/Modules/AiSkillsHubModule.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/BuiltinModules.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/CombinedMeshColliderWindow.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/DictionarySerializerWindow.cs",
@@ -1461,6 +1435,7 @@
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/FolderContentCopyTool.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/KitInstallationHubModule.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/ListSerializerWindow.cs",
+        "Assets/StellarFramework/Editor/StellarToolsHub/Modules/ProjectSetupHubModule.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/QuickStartHubModule.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/DevTools"
       ],
@@ -1478,7 +1453,10 @@
       ],
       "maturity": "stable",
       "documentationPaths": [
-        "Assets/StellarFramework/FrameworkDoc/04-ToolsHub"
+        "Assets/StellarFramework/FrameworkDoc/00-Overview/快速开始.md",
+        "Assets/StellarFramework/FrameworkDoc/README.md",
+        "Assets/StellarFramework/FrameworkDoc/04-ToolsHub/StellarToolsHub-说明文档-Guide.md",
+        "Assets/StellarFramework/FrameworkDoc/04-ToolsHub/StellarToolsHub-源码文档-Guide.md"
       ]
     },
     {
@@ -1628,6 +1606,42 @@
         "PlayerRuntime"
       ],
       "maturity": "stable"
+    },
+    {
+      "id": "configkit.reskit",
+      "displayName": "ConfigKit.ResKitAdapter",
+      "kind": "kit-with-dependencies",
+      "tier": "adapter",
+      "category": "data",
+      "availability": "available",
+      "output": "StellarFramework-ConfigKit-ResKitAdapter.unitypackage",
+      "sourcePaths": [
+        "Assets/StellarFramework/Runtime/Kits/ConfigKit/Adapters/ResKit"
+      ],
+      "requiredProfileIds": [
+        "configkit.core",
+        "reskit.core"
+      ],
+      "requiredKits": [
+        "ConfigKit.Core",
+        "ResKit.Core"
+      ],
+      "requiredUpm": [
+        "com.cysharp.unitask"
+      ],
+      "optionalCapabilities": [
+        "ResKitConfigTextSource",
+        "HotUpdateConfigReload"
+      ],
+      "excludedCapabilities": [
+        "Addressables",
+        "HybridCLR",
+        "CodeHotUpdate"
+      ],
+      "maturity": "stable",
+      "documentationPaths": [
+        "Assets/StellarFramework/FrameworkDoc/02-Kits/ConfigKit"
+      ]
     },
     {
       "id": "localizationkit.core",
@@ -1832,6 +1846,43 @@
       "excludedCapabilities": [
         "SettingsKit",
         "UIKit",
+        "Addressables",
+        "HybridCLR",
+        "CodeHotUpdate"
+      ],
+      "maturity": "stable",
+      "documentationPaths": [
+        "Assets/StellarFramework/FrameworkDoc/02-Kits/LocalizationKit"
+      ]
+    },
+    {
+      "id": "localizationkit.reskit",
+      "displayName": "LocalizationKit.ResKitAdapter",
+      "kind": "kit-with-dependencies",
+      "tier": "adapter",
+      "category": "presentation",
+      "availability": "available",
+      "output": "StellarFramework-LocalizationKit-ResKitAdapter.unitypackage",
+      "sourcePaths": [
+        "Assets/StellarFramework/Runtime/Kits/LocalizationKit/Adapters/ResKit"
+      ],
+      "requiredProfileIds": [
+        "localizationkit.ugui",
+        "reskit.core"
+      ],
+      "requiredKits": [
+        "LocalizationKit.UnityUGUIAdapter",
+        "ResKit.Core"
+      ],
+      "requiredUpm": [
+        "com.cysharp.unitask",
+        "com.unity.ugui"
+      ],
+      "optionalCapabilities": [
+        "ResKitLocalizedImageView",
+        "HotUpdateLocalizedSprites"
+      ],
+      "excludedCapabilities": [
         "Addressables",
         "HybridCLR",
         "CodeHotUpdate"
@@ -2670,6 +2721,37 @@
       ]
     },
     {
+      "id": "reskit.resource.publisher.tools",
+      "displayName": "ResKit.ResourcePublisher.Tools",
+      "kind": "tooling",
+      "availability": "available",
+      "output": "StellarFramework-ResourcePublisher-Tools.unitypackage",
+      "sourcePaths": [
+        "Assets/StellarFramework/Editor/StellarToolsHub/Modules/ResourcePublisher"
+      ],
+      "requiredProfileIds": [
+        "toolshub.core"
+      ],
+      "requiredKits": [
+        "ToolsHub.Core"
+      ],
+      "requiredUpm": [],
+      "optionalCapabilities": [
+        "ResourceCdnConfiguration",
+        "ImmutableResourcePublishing",
+        "ResourceRemoteSha256Validation"
+      ],
+      "excludedCapabilities": [
+        "HybridCLR",
+        "CodeHotUpdate",
+        "PlayerRuntime"
+      ],
+      "maturity": "experimental",
+      "documentationPaths": [
+        "Assets/StellarFramework/FrameworkDoc/04-ToolsHub/ResKit/ResourcePublisherGuide.md"
+      ]
+    },
+    {
       "id": "reskit.codeupdate.hybridclr",
       "displayName": "ResKit.CodeUpdate.HybridCLR",
       "kind": "kit-with-dependencies",
@@ -2921,72 +3003,6 @@
       "maturity": "stable"
     },
     {
-      "id": "uikit.adaptation",
-      "displayName": "UIKit.Adaptation (Legacy Alias)",
-      "kind": "kit",
-      "tier": "extension",
-      "category": "presentation",
-      "availability": "available",
-      "output": "StellarFramework-UIKit-Adaptation.unitypackage",
-      "sourcePaths": [
-        "Assets/StellarFramework/Runtime/Kits/UIAdaptationKit"
-      ],
-      "requiredProfileIds": [],
-      "requiredKits": [],
-      "requiredUpm": [
-        "com.unity.ugui"
-      ],
-      "optionalCapabilities": [
-        "LegacyDistributionAlias",
-        "SafeArea",
-        "PreciseCutoutAvoidance",
-        "AutomaticDisplayFallback"
-      ],
-      "excludedCapabilities": [
-        "UIKit",
-        "ResKit",
-        "SingletonKit",
-        "Addressables",
-        "HybridCLR",
-        "CodeHotUpdate"
-      ],
-      "maturity": "stable",
-      "documentationPaths": [
-        "Assets/StellarFramework/FrameworkDoc/02-Kits/UIAdaptationKit"
-      ]
-    },
-    {
-      "id": "uikit.adaptation.tools",
-      "displayName": "UIKit.Adaptation.Tools (Legacy Alias)",
-      "kind": "tooling",
-      "availability": "available",
-      "output": "StellarFramework-UIKit-Adaptation-Tools.unitypackage",
-      "sourcePaths": [
-        "Assets/StellarFramework/Editor/StellarToolsHub/Modules/UIAdaptationKit"
-      ],
-      "requiredProfileIds": [
-        "uiadaptation.core",
-        "toolshub.core"
-      ],
-      "requiredKits": [
-        "UIAdaptationKit.Core",
-        "ToolsHub.Core"
-      ],
-      "requiredUpm": [
-        "com.unity.ugui"
-      ],
-      "optionalCapabilities": [
-        "LegacyDistributionAlias",
-        "AdaptationPreview",
-        "CutoutPreview",
-        "SafeAreaValidation"
-      ],
-      "excludedCapabilities": [
-        "PlayerRuntime"
-      ],
-      "maturity": "stable"
-    },
-    {
       "id": "savekit.core",
       "displayName": "SaveKit.Core",
       "kind": "kit-with-dependencies",
@@ -3100,6 +3116,105 @@
     }
   ],
   "recommendedProfiles": [
+    {
+      "id": "preset.starter",
+      "displayName": "Starter 轻量核心包",
+      "order": 1,
+      "deliveryGroup": "complete",
+      "description": "面向轻量/原型或自定义架构项目：MSV 架构核心 + Log / Event / Bindable / Pool / Action / FSM / Time / Singleton，5 分钟开箱即用，不含 UI 或热更依赖。",
+      "output": "StellarFramework-Preset-Starter.unitypackage",
+      "profileIds": [
+        "runtime.core",
+        "logkit",
+        "eventkit",
+        "bindablekit",
+        "poolkit",
+        "actionkit",
+        "fsmkit",
+        "timekit",
+        "singletonkit"
+      ]
+    },
+    {
+      "id": "preset.standard-game",
+      "displayName": "Standard Game 标准商业包",
+      "order": 2,
+      "deliveryGroup": "complete",
+      "description": "面向单机/常规商业游戏：Starter 全量能力 + UIKit + UIAdaptationKit + LocalizationKit（UGUI/TMP）+ AudioKit + SaveKit + SettingsKit + ConfigKit + ResKit（Resources）。",
+      "output": "StellarFramework-Preset-StandardGame.unitypackage",
+      "profileIds": [
+        "runtime.core",
+        "logkit",
+        "eventkit",
+        "bindablekit",
+        "poolkit",
+        "actionkit",
+        "fsmkit",
+        "timekit",
+        "singletonkit",
+        "uikit.reskit",
+        "uikit.tools",
+        "uiadaptation.tools",
+        "localizationkit.tools",
+        "localizationkit.tmp.tools",
+        "localizationkit.settings",
+        "audiokit.reskit",
+        "audiokit.tools",
+        "savekit.newtonsoft-json",
+        "savekit.tools",
+        "settingskit.unity",
+        "settingskit.audiokit",
+        "configkit.json",
+        "configkit.reskit",
+        "configkit.tools",
+        "localizationkit.reskit",
+        "reskit.resources",
+        "reskit.tools"
+      ]
+    },
+    {
+      "id": "preset.online-hotupdate",
+      "displayName": "Online & HotUpdate 联网热更完整包",
+      "order": 3,
+      "deliveryGroup": "complete",
+      "description": "面向商业联网与热更项目：Standard Game 全量能力 + HttpKit（含 UGUI 绑定）+ YooAsset 资源加载与内容更新 + HybridCLR 代码热更新与发布工具链。",
+      "output": "StellarFramework-Preset-OnlineHotUpdate.unitypackage",
+      "profileIds": [
+        "runtime.core",
+        "logkit",
+        "eventkit",
+        "bindablekit",
+        "poolkit",
+        "actionkit",
+        "fsmkit",
+        "timekit",
+        "singletonkit",
+        "uikit.reskit",
+        "uikit.tools",
+        "uiadaptation.tools",
+        "localizationkit.tools",
+        "localizationkit.tmp.tools",
+        "localizationkit.settings",
+        "localizationkit.reskit",
+        "audiokit.reskit",
+        "audiokit.tools",
+        "savekit.newtonsoft-json",
+        "savekit.tools",
+        "settingskit.unity",
+        "settingskit.audiokit",
+        "configkit.json",
+        "configkit.reskit",
+        "configkit.tools",
+        "reskit.resources",
+        "reskit.tools",
+        "httpkit",
+        "httpkit.ugui",
+        "reskit.yooasset",
+        "reskit.contentupdate.yooasset",
+        "reskit.yooasset.tools",
+        "reskit.codeupdate.hybridclr.tools"
+      ]
+    },
     {
       "id": "localization.complete",
       "displayName": "Localization Complete",

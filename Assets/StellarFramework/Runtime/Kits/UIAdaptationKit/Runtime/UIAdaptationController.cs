@@ -23,6 +23,7 @@ namespace StellarFramework.UI.Adaptation
         private Rect _lastSafeArea;
         private bool _lastSafeAreaDataValid = true;
         private Rect[] _lastCutouts = Array.Empty<Rect>();
+        private UIRoundedCornerInsets _lastRoundedCorners;
         private int _lastObservedScreenWidth = -1;
         private int _lastObservedScreenHeight = -1;
         private Rect _lastObservedScreenSafeArea;
@@ -96,7 +97,7 @@ namespace StellarFramework.UI.Adaptation
             int safeHeight = Mathf.Max(1, height);
             if (HasCutoutSnapshotChanged(cutouts, _lastCutouts, safeWidth, safeHeight))
             {
-                ApplySystemSnapshot(width, height, safeArea, cutouts);
+                ApplySystemSnapshot(width, height, safeArea, cutouts, ProbeSystemRoundedCorners());
             }
         }
 
@@ -155,12 +156,13 @@ namespace StellarFramework.UI.Adaptation
             int height = Screen.height;
             Rect safeArea = Screen.safeArea;
             Rect[] cutouts = Screen.cutouts;
-            ApplySystemSnapshot(width, height, safeArea, cutouts);
+            UIRoundedCornerInsets roundedCorners = ProbeSystemRoundedCorners();
+            ApplySystemSnapshot(width, height, safeArea, cutouts, roundedCorners);
         }
 
         public void Apply(int width, int height, Rect safeArea)
         {
-            Apply(width, height, safeArea, Array.Empty<Rect>());
+            Apply(width, height, safeArea, Array.Empty<Rect>(), UIRoundedCornerInsets.None);
         }
 
         public void Apply(
@@ -168,6 +170,16 @@ namespace StellarFramework.UI.Adaptation
             int height,
             Rect safeArea,
             IReadOnlyList<Rect> cutouts)
+        {
+            Apply(width, height, safeArea, cutouts, UIRoundedCornerInsets.None);
+        }
+
+        public void Apply(
+            int width,
+            int height,
+            Rect safeArea,
+            IReadOnlyList<Rect> cutouts,
+            UIRoundedCornerInsets roundedCorners)
         {
             // Apply is also the explicit input path for platform adapters and tests.
             // System cutout polling resumes when ApplyCurrentScreen/RefreshDisplayGeometry
@@ -177,14 +189,15 @@ namespace StellarFramework.UI.Adaptation
             _lastObservedScreenHeight = height;
             _lastObservedScreenSafeArea = safeArea;
             _hasScreenSnapshot = true;
-            ApplyGeometry(width, height, safeArea, cutouts);
+            ApplyGeometry(width, height, safeArea, cutouts, roundedCorners);
         }
 
         private void ApplySystemSnapshot(
             int width,
             int height,
             Rect safeArea,
-            IReadOnlyList<Rect> cutouts)
+            IReadOnlyList<Rect> cutouts,
+            UIRoundedCornerInsets roundedCorners)
         {
             _probeSystemCutouts = true;
             _lastObservedScreenWidth = width;
@@ -193,14 +206,15 @@ namespace StellarFramework.UI.Adaptation
             _hasScreenSnapshot = true;
             _nextCutoutProbeTime = Time.realtimeSinceStartupAsDouble +
                                    CutoutProbeIntervalSeconds;
-            ApplyGeometry(width, height, safeArea, cutouts);
+            ApplyGeometry(width, height, safeArea, cutouts, roundedCorners);
         }
 
         private void ApplyGeometry(
             int width,
             int height,
             Rect safeArea,
-            IReadOnlyList<Rect> cutouts)
+            IReadOnlyList<Rect> cutouts,
+            UIRoundedCornerInsets roundedCorners)
         {
             if (_profile == null)
             {
@@ -220,12 +234,24 @@ namespace StellarFramework.UI.Adaptation
             Rect clamped = safeAreaDataValid
                 ? ClampSafeArea(safeArea, safeWidth, safeHeight)
                 : new Rect(0f, 0f, safeWidth, safeHeight);
+            UIRoundedCornerInsets effectiveCorners =
+                _profile.ResolveEffectiveRoundedCorners(safeWidth, safeHeight, roundedCorners);
+            Rect effectiveSafeArea =
+                _profile.ApplySafeArea && _profile.ApplyRoundedCornerSafeInset && effectiveCorners.HasRoundedCorners
+                    ? UIRoundedCornerInsets.ApplyToSafeArea(
+                        safeWidth,
+                        safeHeight,
+                        clamped,
+                        effectiveCorners,
+                        _profile.CornerSafeInsetFactor)
+                    : clamped;
             Rect[] normalizedCutouts = NormalizeCutouts(cutouts, safeWidth, safeHeight);
             bool geometryChanged =
                 _lastWidth != safeWidth ||
                 _lastHeight != safeHeight ||
-                _lastSafeArea != clamped ||
+                _lastSafeArea != effectiveSafeArea ||
                 _lastSafeAreaDataValid != safeAreaDataValid ||
+                _lastRoundedCorners != effectiveCorners ||
                 !CutoutsEqual(_lastCutouts, normalizedCutouts);
 
             _scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -235,25 +261,27 @@ namespace StellarFramework.UI.Adaptation
 
             if (_profile.ApplySafeArea)
             {
-                ApplySafeArea(_safeAreaRoot, clamped, safeWidth, safeHeight);
+                ApplySafeArea(_safeAreaRoot, effectiveSafeArea, safeWidth, safeHeight);
                 foreach (RectTransform additionalRoot in
                          _additionalSafeAreaRoots ?? Array.Empty<RectTransform>())
                 {
-                    ApplySafeArea(additionalRoot, clamped, safeWidth, safeHeight);
+                    ApplySafeArea(additionalRoot, effectiveSafeArea, safeWidth, safeHeight);
                 }
             }
 
             _lastWidth = safeWidth;
             _lastHeight = safeHeight;
-            _lastSafeArea = clamped;
+            _lastSafeArea = effectiveSafeArea;
             _lastSafeAreaDataValid = safeAreaDataValid;
             _lastCutouts = normalizedCutouts;
+            _lastRoundedCorners = effectiveCorners;
             CurrentGeometry = new UIDisplayGeometry(
                 safeWidth,
                 safeHeight,
-                clamped,
+                effectiveSafeArea,
                 _lastCutouts,
-                safeAreaDataValid);
+                safeAreaDataValid,
+                effectiveCorners);
 
             if (!string.Equals(_currentBreakpointId, nextBreakpointId, StringComparison.Ordinal))
             {
@@ -443,5 +471,60 @@ namespace StellarFramework.UI.Adaptation
             target.offsetMin = Vector2.zero;
             target.offsetMax = Vector2.zero;
         }
+
+        /// <summary>
+        /// 跨平台探测硬件圆角半径：Android 12+ (API 31+) 读取系统真实 WindowInsets.getRoundedCorner，
+        /// 其余平台返回 None（由 UIAdaptationProfile 的回退策略统一接管，保证全平台安全零崩溃）。
+        /// </summary>
+        private static UIRoundedCornerInsets ProbeSystemRoundedCorners()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
+                {
+                    if (version.GetStatic<int>("SDK_INT") < 31)
+                    {
+                        return UIRoundedCornerInsets.None;
+                    }
+                }
+
+                using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var window = activity?.Call<AndroidJavaObject>("getWindow"))
+                using (var decorView = window?.Call<AndroidJavaObject>("getDecorView"))
+                using (var insets = decorView?.Call<AndroidJavaObject>("getRootWindowInsets"))
+                {
+                    if (insets == null)
+                    {
+                        return UIRoundedCornerInsets.None;
+                    }
+
+                    // Android RoundedCorner positions: 0=TOP_LEFT, 1=TOP_RIGHT, 2=BOTTOM_RIGHT, 3=BOTTOM_LEFT
+                    float topLeft = ReadAndroidCornerRadius(insets, 0);
+                    float topRight = ReadAndroidCornerRadius(insets, 1);
+                    float bottomRight = ReadAndroidCornerRadius(insets, 2);
+                    float bottomLeft = ReadAndroidCornerRadius(insets, 3);
+                    return new UIRoundedCornerInsets(topLeft, topRight, bottomLeft, bottomRight);
+                }
+            }
+            catch
+            {
+                return UIRoundedCornerInsets.None;
+            }
+#else
+            return UIRoundedCornerInsets.None;
+#endif
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static float ReadAndroidCornerRadius(AndroidJavaObject insets, int position)
+        {
+            using (var corner = insets.Call<AndroidJavaObject>("getRoundedCorner", position))
+            {
+                return corner == null ? 0f : corner.Call<int>("getRadius");
+            }
+        }
+#endif
     }
 }

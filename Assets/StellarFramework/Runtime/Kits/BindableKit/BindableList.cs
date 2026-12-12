@@ -34,6 +34,27 @@ namespace StellarFramework.Bindable
     }
 
     /// <summary>
+    /// 只读可绑定列表契约。
+    /// 调用方可以读取元素、遍历列表并订阅结构变化，但不能通过该接口修改集合内容。
+    /// </summary>
+    /// <typeparam name="T">元素类型。</typeparam>
+    public interface IReadOnlyBindableList<T> : IReadOnlyList<T>
+    {
+        /// <summary>判断列表是否包含指定元素。</summary>
+        bool Contains(T item);
+
+        /// <summary>返回指定元素第一次出现的位置；不存在时返回 -1。</summary>
+        int IndexOf(T item);
+
+        /// <summary>
+        /// 订阅列表结构变化。
+        /// </summary>
+        /// <param name="onListChanged">变化回调。</param>
+        /// <returns>可手动注销或绑定 Unity 生命周期的句柄。</returns>
+        IUnRegister Register(Action<ListEvent<T>> onListChanged);
+    }
+
+    /// <summary>
     /// 带同步变化通知的轻量列表。
     /// </summary>
     /// <remarks>
@@ -43,7 +64,7 @@ namespace StellarFramework.Bindable
     /// </remarks>
     /// <typeparam name="T">元素类型。</typeparam>
     [Serializable]
-    public class BindableList<T> : IEnumerable<T>
+    public class BindableList<T> : IReadOnlyBindableList<T>
     {
         [SerializeField] private List<T> _list = new List<T>();
 

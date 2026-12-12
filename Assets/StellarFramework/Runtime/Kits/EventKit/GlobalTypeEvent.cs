@@ -20,6 +20,24 @@ namespace StellarFramework.Event
     /// </remarks>
     public static class GlobalTypeEvent
     {
+        private static readonly List<Action> ResetActions = new List<Action>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnSubsystemRegistration()
+        {
+            ClearAll();
+        }
+
+        /// <summary>
+        /// 清空所有已注册的类型事件监听（用于测试隔离或场景/账号大重置）。
+        /// </summary>
+        public static void ClearAll()
+        {
+            for (int i = 0; i < ResetActions.Count; i++)
+            {
+                ResetActions[i]?.Invoke();
+            }
+        }
         /// <summary>
         /// 注册 T 类型事件。
         /// </summary>
@@ -59,21 +77,24 @@ namespace StellarFramework.Event
             EventBox<T>.Invoke(new T());
         }
 
-        /// <summary>
-        /// 危险接口已封死。
-        /// 我不再允许业务一键清空某个事件类型下的所有监听者，这会破坏全局隔离边界。
-        /// </summary>
-        [Obsolete("危险接口已禁用，请改用 Register 返回的 IUnRegister 实例进行精确注销。", true)]
-        public static void UnRegister<T>() where T : ITypeEvent
-        {
-        }
-
         private static class EventBox<T> where T : ITypeEvent
         {
             public static Action<T> Subscribers;
 
             private static readonly Stack<EventToken> TokenPool = new Stack<EventToken>();
             private static readonly HashSet<Delegate> CallbackSet = new HashSet<Delegate>();
+
+            static EventBox()
+            {
+                ResetActions.Add(Clear);
+            }
+
+            public static void Clear()
+            {
+                Subscribers = null;
+                CallbackSet.Clear();
+                TokenPool.Clear();
+            }
 
             public static bool Contains(Action<T> callback)
             {

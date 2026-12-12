@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
   "product": "StellarFramework",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "repository": "StarrDream/StellarFramework",
   "sourceRepository": "StarrDream/StellarFramework.Dev",
-  "sourceCommit": "5b4d565321af62b204da73658d597e5080538b80",
+  "sourceCommit": "6ac1438209b5c1fec549b5378f84d63d061e3069",
   "profile": "General",
   "domains": [],
   "profileIds": [
     "actionkit",
-    "actionkit.tools",
     "audiokit.core",
     "audiokit.reskit",
     "audiokit.tools",
     "bindablekit",
     "configkit.core",
     "configkit.json",
+    "configkit.reskit",
     "configkit.tools",
     "eventkit",
     "eventkit.tools",
@@ -25,6 +25,7 @@
     "httpkit.ugui",
     "localizationkit.core",
     "localizationkit.editor",
+    "localizationkit.reskit",
     "localizationkit.settings",
     "localizationkit.tmp",
     "localizationkit.tmp.editor",
@@ -40,6 +41,7 @@
     "reskit.codeupdate.hybridclr.tools",
     "reskit.contentupdate.yooasset",
     "reskit.core",
+    "reskit.resource.publisher.tools",
     "reskit.resources",
     "reskit.tools",
     "reskit.yooasset",
@@ -61,8 +63,6 @@
     "toolshub.core",
     "uiadaptation.core",
     "uiadaptation.tools",
-    "uikit.adaptation",
-    "uikit.adaptation.tools",
     "uikit.core",
     "uikit.reskit",
     "uikit.tools"
@@ -79,5 +79,5 @@
     "com.unity.ugui": "1.0.0"
   },
   "validation": "PASS",
-  "fileCount": 1035
+  "fileCount": 1153
 }

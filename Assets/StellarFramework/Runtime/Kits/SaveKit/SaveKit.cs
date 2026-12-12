@@ -156,6 +156,48 @@ namespace StellarFramework
             return _sections.TryRegister(section, out string error) || LogKit.ErrorAndReturnFalse(error);
         }
 
+        /// <summary>
+        /// 零样板快捷注册存档分区：无需手写 <see cref="SaveSection{TData}"/> 子类，
+        /// 传入采集与恢复委托即可享受完整校验和、原子落盘与版本标记。
+        /// </summary>
+        public static bool RegisterSimple<TData>(
+            string sectionId,
+            Func<TData> capture,
+            Action<TData> restore,
+            int schemaVersion = 1,
+            string serializerId = null)
+        {
+            if (capture == null) throw new ArgumentNullException(nameof(capture));
+            if (restore == null) throw new ArgumentNullException(nameof(restore));
+            var section = new DelegateSaveSection<TData>(sectionId, schemaVersion, serializerId, capture, restore);
+            return Register(section);
+        }
+
+        private sealed class DelegateSaveSection<TData> : SaveSection<TData>
+        {
+            private readonly SaveSectionId _id;
+            private readonly int _schemaVersion;
+            private readonly string _serializerId;
+            private readonly Func<TData> _capture;
+            private readonly Action<TData> _restore;
+
+            public DelegateSaveSection(string sectionId, int schemaVersion, string serializerId,
+                Func<TData> capture, Action<TData> restore)
+            {
+                _id = SaveSectionId.From(sectionId);
+                _schemaVersion = schemaVersion;
+                _serializerId = serializerId;
+                _capture = capture;
+                _restore = restore;
+            }
+
+            public override SaveSectionId Id => _id;
+            public override int SchemaVersion => _schemaVersion;
+            public override string SerializerId => string.IsNullOrWhiteSpace(_serializerId) ? base.SerializerId : _serializerId;
+            public override TData Capture(SaveCaptureContext context) => _capture();
+            public override void Restore(TData data, SaveRestoreContext context) => _restore(data);
+        }
+
         /// <summary>Removes a previously registered section.</summary>
         public static bool Unregister(SaveSectionId id)
         {
@@ -284,6 +326,12 @@ namespace StellarFramework
         internal static void EnsureInitialized()
         {
             if (_coordinator == null) Initialize();
+        }
+
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnSubsystemRegistration()
+        {
+            ResetForTests();
         }
 
         internal static void ResetForTests()

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -87,10 +88,42 @@ namespace StellarFramework
             }
 
             string persistentPath = ConfigPathUtility.GetPersistentPath(normalizedPath);
-            bool isUserSave = File.Exists(persistentPath);
-            string loadUrl = isUserSave
-                ? "file://" + persistentPath.Replace("\\", "/")
-                : ConfigPathUtility.GetStreamingAssetsUrl(normalizedPath);
+            bool isUserSave = false;
+            try
+            {
+                isUserSave = File.Exists(persistentPath);
+            }
+            catch
+            {
+                isUserSave = false;
+            }
+
+            // PersistentDataPath 直接用 File.ReadAllText 读取，兼容 WebGL（浏览器禁止 UnityWebRequest 访问 file://）
+            // 与所有桌面/移动端平台，同时避免额外 UWR 开销。
+            if (isUserSave)
+            {
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    string localText = File.ReadAllText(persistentPath, Encoding.UTF8);
+                    if (!string.IsNullOrEmpty(localText) && localText[0] == '\ufeff')
+                    {
+                        localText = localText.Substring(1);
+                    }
+
+                    return new ConfigTextLoadResult(localText, true);
+                }
+                catch (OperationCanceledException)
+                {
+                    return new ConfigTextLoadResult(null, true, "Loading was cancelled.");
+                }
+                catch (Exception exception)
+                {
+                    return new ConfigTextLoadResult(null, true, exception.Message);
+                }
+            }
+
+            string loadUrl = ConfigPathUtility.GetStreamingAssetsUrl(normalizedPath);
 
             using UnityWebRequest request = UnityWebRequest.Get(loadUrl);
             try

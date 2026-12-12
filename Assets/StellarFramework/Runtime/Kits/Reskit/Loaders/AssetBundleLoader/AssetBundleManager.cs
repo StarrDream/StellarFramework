@@ -883,8 +883,12 @@ namespace StellarFramework.Res.AB
                 case UnityEditor.BuildTarget.StandaloneWindows:
                 case UnityEditor.BuildTarget.StandaloneWindows64: return "Windows";
                 case UnityEditor.BuildTarget.StandaloneOSX: return "OSX";
+                case UnityEditor.BuildTarget.StandaloneLinux64: return "Linux";
                 case UnityEditor.BuildTarget.WebGL: return "WebGL";
-                default: return "Unknown";
+#if UNITY_OPENHARMONY
+                case UnityEditor.BuildTarget.OpenHarmony: return "OpenHarmony";
+#endif
+                default: return target.ToString();
             }
         }
 #else
@@ -896,8 +900,12 @@ namespace StellarFramework.Res.AB
                 case RuntimePlatform.IPhonePlayer: return "iOS";
                 case RuntimePlatform.WindowsPlayer: return "Windows";
                 case RuntimePlatform.OSXPlayer: return "OSX";
+                case RuntimePlatform.LinuxPlayer: return "Linux";
                 case RuntimePlatform.WebGLPlayer: return "WebGL";
-                default: return "Unknown";
+#if UNITY_OPENHARMONY
+                case RuntimePlatform.OpenHarmony: return "OpenHarmony";
+#endif
+                default: return platform.ToString();
             }
         }
 #endif

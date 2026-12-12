@@ -14,7 +14,7 @@ namespace StellarFramework.Editor.Modules
     /// 文档中心模块 (UI Toolkit 版)
     /// 自动扫描框架目录下的所有 Markdown 文件，提供稳定的集成文档阅读体验。
     /// </summary>
-    [StellarTool("文档中心 (Docs)", "框架核心", -999)]
+    [StellarTool("文档中心 (Docs)", "Start Here", 0)]
     public class DocumentationHubModule : ToolModule
     {
         private sealed class DocEntry

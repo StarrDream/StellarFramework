@@ -47,6 +47,20 @@ namespace StellarFramework.Settings
             Manager.Init();
         }
 
+        /// <summary>
+        /// 一键快速启动：若尚未初始化，自动安装标准默认设置页并完成初始化（幂等）。
+        /// </summary>
+        public static void QuickStart(DefaultSettingsInstallOptions options = null)
+        {
+            if (IsInitialized)
+            {
+                return;
+            }
+
+            InstallDefaultProviders(options);
+            Init();
+        }
+
         /// <summary>取得页面列表。</summary>
         public static IReadOnlyList<SettingsPageDefinition> GetPages()
         {

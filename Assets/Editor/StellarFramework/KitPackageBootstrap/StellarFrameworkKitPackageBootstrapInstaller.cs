@@ -24,6 +24,7 @@ namespace StellarFramework.Editor.KitBootstrap
         private const string BootstrapRoot = "Assets/Editor/StellarFramework/KitPackageBootstrap";
         private const string RequestSearchPattern = "__StellarFramework-KitBootstrap-*.json";
         private const string ManifestPath = "Packages/manifest.json";
+        private const string PackagesLockPath = "Packages/packages-lock.json";
         private const string SourceProjectMarker =
             "Assets/StellarFramework/Editor/StellarToolsHub/Modules/Packaging/StellarFrameworkPackagePublisher.cs";
         private const string FailureSessionKeyPrefix = "StellarFramework.KitBootstrap.Failed.";
@@ -107,13 +108,35 @@ namespace StellarFramework.Editor.KitBootstrap
             ProcessNextRequest();
         }
 
+        private static bool _showingProgressBar;
+
+        private static void ShowBootstrapProgress(string title, string info, float progress)
+        {
+            _showingProgressBar = true;
+            EditorUtility.DisplayProgressBar(title, info, Mathf.Clamp01(progress));
+        }
+
+        private static void ClearBootstrapProgress()
+        {
+            if (_showingProgressBar)
+            {
+                _showingProgressBar = false;
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
         private static void HandleCurrentRequest()
         {
             if (!_currentRequest.IsCompleted)
             {
+                ShowBootstrapProgress(
+                    "StellarFramework 自动安装中",
+                    $"正在通过 Unity Package Manager 安装依赖：{_currentPackageId}（请稍候，无需手动操作）...",
+                    0.35f);
                 return;
             }
 
+            ClearBootstrapProgress();
             if (_currentRequest.Status == StatusCode.Failure)
             {
                 string error = _currentRequest.Error == null ? "Unknown package error." : _currentRequest.Error.message;
@@ -145,7 +168,7 @@ namespace StellarFramework.Editor.KitBootstrap
                 PackageDependency missing = request.dependencies.FirstOrDefault(dependency =>
                     dependency != null &&
                     !string.IsNullOrWhiteSpace(dependency.packageId) &&
-                    !IsPackageInManifest(dependency.packageId));
+                    !IsPackageInstalled(dependency.packageId));
                 if (missing != null)
                 {
                     InstallDependency(requestAssetPath, request.displayName, missing);
@@ -184,6 +207,10 @@ namespace StellarFramework.Editor.KitBootstrap
                 _currentRequestAssetPath = requestAssetPath;
                 _currentPackageId = dependency.packageId;
                 Debug.Log($"[StellarFramework] 正在安装 {displayName} 的依赖：{dependency.packageId}");
+                ShowBootstrapProgress(
+                    "StellarFramework 自动安装中",
+                    $"正在安装必需 UPM 依赖：{dependency.packageId}...",
+                    0.25f);
                 _currentRequest = Client.Add(dependency.source);
             }
             catch (Exception exception)
@@ -210,14 +237,20 @@ namespace StellarFramework.Editor.KitBootstrap
                 SessionState.SetString(PendingRequestSessionKey, requestAssetPath);
                 SessionState.SetString(PendingPayloadSessionKey, tempPackagePath);
                 SessionState.SetBool(ProcessedSessionKey, true);
+                ShowBootstrapProgress(
+                    "StellarFramework 自动安装中",
+                    "依赖已就绪，正在解包 StellarFramework 源码与 ToolsHub...",
+                    0.75f);
 
                 // Set pending state before ImportPackage because it can trigger a domain reload.
                 AssetDatabase.ImportPackage(tempPackagePath, false);
                 AssetDatabase.Refresh();
+                ClearBootstrapProgress();
                 Debug.Log($"[StellarFramework] 已导入 {request.displayName} 的 Kit payload。");
             }
             catch (Exception exception)
             {
+                ClearBootstrapProgress();
                 TryDeleteFile(tempPackagePath);
                 SessionState.EraseString(PendingRequestSessionKey);
                 SessionState.EraseString(PendingPayloadSessionKey);
@@ -268,7 +301,8 @@ namespace StellarFramework.Editor.KitBootstrap
             AssetDatabase.Refresh();
             TryDeleteFile(tempPackagePath);
             ClearPendingPayload();
-            Debug.Log($"[StellarFramework] {request.displayName} 已完成安装。");
+            ClearBootstrapProgress();
+            Debug.Log($"[StellarFramework] {request.displayName} 已完成安装。可从顶部菜单 StellarFramework -> Tools Hub 开始使用。");
             return true;
         }
 
@@ -547,6 +581,58 @@ namespace StellarFramework.Editor.KitBootstrap
                 Debug.LogError($"[StellarFramework] 无法读取 Kit 安装请求 {assetPath}: {exception.Message}");
                 return null;
             }
+        }
+
+        [MenuItem("Assets/StellarFramework/Retry Kit Installation")]
+        private static void RetryKitInstallation()
+        {
+            foreach (string requestAssetPath in GetRequestAssetPaths())
+            {
+                BootstrapRequest request = ReadRequest(requestAssetPath);
+                if (request?.dependencies != null)
+                {
+                    foreach (PackageDependency dependency in request.dependencies)
+                    {
+                        if (!string.IsNullOrWhiteSpace(dependency?.packageId))
+                        {
+                            SessionState.EraseBool(FailureSessionKeyPrefix + requestAssetPath + dependency.packageId);
+                        }
+                    }
+                }
+
+                SessionState.EraseBool(FailureSessionKeyPrefix + requestAssetPath + "invalid");
+                SessionState.EraseBool(FailureSessionKeyPrefix + requestAssetPath + "payload");
+                SessionState.EraseBool(FailureSessionKeyPrefix + requestAssetPath + "verification");
+                SessionState.EraseBool(FailureSessionKeyPrefix + requestAssetPath + "runtime-source-flattening");
+                SessionState.EraseBool(FailureSessionKeyPrefix + requestAssetPath + "singleton-registry-generation");
+            }
+
+            Tick();
+        }
+
+        [MenuItem("Assets/StellarFramework/Retry Kit Installation", true)]
+        private static bool ValidateRetryKitInstallation()
+        {
+            return !IsFrameworkSourceProject() && GetRequestAssetPaths().Any();
+        }
+
+        private static bool IsPackageInstalled(string packageId)
+        {
+            if (IsPackageInManifest(packageId))
+            {
+                return true;
+            }
+
+            // 许多 UPM 包（例如 com.unity.nuget.newtonsoft-json）已通过 URP/Collab 作为间接依赖解析在 packages-lock.json 中，
+            // 无需重复通过 Client.Add 拉取，避免离线或版本锁冲突导致 Bootstrap 永久卡死。
+            string lockPath = ToAbsoluteProjectPath(PackagesLockPath);
+            if (File.Exists(lockPath) &&
+                Regex.IsMatch(File.ReadAllText(lockPath), "\\\"" + Regex.Escape(packageId) + "\\\"\\s*:\\s*\\{"))
+            {
+                return true;
+            }
+
+            return UnityEditor.PackageManager.PackageInfo.FindForAssetPath($"Packages/{packageId}/package.json") != null;
         }
 
         private static bool IsPackageInManifest(string packageId)

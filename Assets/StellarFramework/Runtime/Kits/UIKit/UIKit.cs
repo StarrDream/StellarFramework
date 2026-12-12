@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -8,87 +7,6 @@ using UnityEngine.UI;
 
 namespace StellarFramework.UI
 {
-    /// <summary>
-    /// UIKit 当前运行状态的只读快照。
-    /// 用于调试、自动测试和现场问题诊断，不参与 UI 业务状态。
-    /// </summary>
-    public sealed class UIKitRuntimeSnapshot
-    {
-        /// <summary>UIKit 是否已经完成初始化。</summary>
-        public bool IsInitialized;
-        /// <summary>UIKit 是否正处于初始化过程中。</summary>
-        public bool IsInitializing;
-        /// <summary>UIKit 实例是否已进入销毁状态。</summary>
-        public bool IsDisposed;
-        /// <summary>是否存在有效 RootCanvas。</summary>
-        public bool HasRootCanvas;
-        /// <summary>是否存在 StaticCanvas。</summary>
-        public bool HasStaticCanvas;
-        /// <summary>是否存在 DynamicCanvas。</summary>
-        public bool HasDynamicCanvas;
-        /// <summary>当前加载策略类型名。</summary>
-        public string LoadStrategyName;
-        /// <summary>当前已创建并缓存的 Panel 类型名。</summary>
-        public readonly List<string> CachedPanels = new List<string>();
-        /// <summary>当前处于激活状态的 Panel 类型名。</summary>
-        public readonly List<string> ActivePanels = new List<string>();
-        /// <summary>当前正在异步加载的 Panel 类型名。</summary>
-        public readonly List<string> LoadingPanels = new List<string>();
-
-        /// <summary>缓存 Panel 数量。</summary>
-        public int CachedPanelCount => CachedPanels.Count;
-        /// <summary>激活 Panel 数量。</summary>
-        public int ActivePanelCount => ActivePanels.Count;
-        /// <summary>异步加载中的 Panel 数量。</summary>
-        public int LoadingPanelCount => LoadingPanels.Count;
-
-        /// <summary>
-        /// 创建一个未绑定 UIKit 实例的空快照。
-        /// </summary>
-        public static UIKitRuntimeSnapshot Empty(string reason)
-        {
-            return new UIKitRuntimeSnapshot
-            {
-                LoadStrategyName = reason
-            };
-        }
-
-        /// <summary>
-        /// 生成人类可读的多行诊断文本。
-        /// </summary>
-        public string ToMultilineString()
-        {
-            StringBuilder builder = new StringBuilder(256);
-            builder.Append("[UIKitSnapshot] ");
-            builder.Append("Initialized=").Append(IsInitialized);
-            builder.Append(", Initializing=").Append(IsInitializing);
-            builder.Append(", Disposed=").Append(IsDisposed);
-            builder.Append(", Strategy=").Append(string.IsNullOrEmpty(LoadStrategyName) ? "null" : LoadStrategyName);
-            builder.Append(", Root=").Append(HasRootCanvas);
-            builder.Append(", StaticCanvas=").Append(HasStaticCanvas);
-            builder.Append(", DynamicCanvas=").Append(HasDynamicCanvas);
-            builder.Append(", Cached=").Append(CachedPanelCount);
-            builder.Append(", Active=").Append(ActivePanelCount);
-            builder.Append(", Loading=").Append(LoadingPanelCount);
-            builder.AppendLine();
-            builder.Append("  CachedPanels: ").AppendLine(FormatList(CachedPanels));
-            builder.Append("  ActivePanels: ").AppendLine(FormatList(ActivePanels));
-            builder.Append("  LoadingPanels: ").Append(FormatList(LoadingPanels));
-            return builder.ToString();
-        }
-
-        /// <inheritdoc />
-        public override string ToString()
-        {
-            return ToMultilineString();
-        }
-
-        private static string FormatList(List<string> values)
-        {
-            return values == null || values.Count == 0 ? "(none)" : string.Join(", ", values);
-        }
-    }
-
     /// <summary>
     /// UIKit 运行时管理器。
     /// 负责 UIRoot、Panel 缓存、异步并发加载、面板栈和加载策略生命周期。
@@ -98,7 +16,7 @@ namespace StellarFramework.UI
     /// 同步 API 只有在当前加载策略声明 SupportSyncLoad=true 时可用；不确定时优先使用 Async API。
     /// </remarks>
     [Singleton("Managers/UIKit", SingletonLifeCycle.Global, false)]
-    public class UIKit : MonoSingleton<UIKit>
+    public partial class UIKit : MonoSingleton<UIKit>
     {
         private const string UI_ROOT_NAME = "UIRoot";
         private static Func<UIKitSettings, IUILoadStrategy> _defaultLoadStrategyFactory =
@@ -650,6 +568,36 @@ namespace StellarFramework.UI
         }
 
         /// <summary>
+        /// 异步关闭 TPanel：先播放 <see cref="UIPanelBase.PlayCloseAnimationAsync"/>（期间保持防点穿锁），完成后隐藏或销毁。
+        /// </summary>
+        public static UniTask CloseAsync<TPanel>() where TPanel : UIPanelBase
+        {
+            return ClosePanelAsync<TPanel>();
+        }
+
+        /// <summary>
+        /// 按泛型异步关闭 Panel（先播关闭动画，再执行标准关闭流程）。
+        /// </summary>
+        public static UniTask ClosePanelAsync<TPanel>() where TPanel : UIPanelBase
+        {
+            return ClosePanelAsync(typeof(TPanel));
+        }
+
+        /// <summary>
+        /// 按运行时 Type 异步关闭 Panel。
+        /// </summary>
+        public static async UniTask ClosePanelAsync(Type panelType)
+        {
+            if (Instance == null)
+            {
+                Debug.LogError($"[UIKit] ClosePanelAsync 失败: UIKit 实例为空, PanelType={panelType?.Name ?? "null"}");
+                return;
+            }
+
+            await Instance.ClosePanelInternalAsync(panelType);
+        }
+
+        /// <summary>
         /// 同步预加载 TPanel，只创建并缓存，不调用 OnOpen。
         /// </summary>
         public static TPanel Preload<TPanel>() where TPanel : UIPanelBase
@@ -848,6 +796,7 @@ namespace StellarFramework.UI
                 return;
             }
 
+            CloseAllInstances();
             List<Type> keys = new List<Type>(Instance._panelCache.Keys);
             for (int i = 0; i < keys.Count; i++)
             {
@@ -916,15 +865,18 @@ namespace StellarFramework.UI
                     Instance._loadStrategy?.UnloadPanelPrefab(panelName);
                 }
 
+                Instance.HideOrDestroyModalBackdrop(panel, destroy: true);
                 if (panel.gameObject != null)
                 {
                     Destroy(panel.gameObject);
                 }
             }
 
+            Instance.ClearMultiInstancePanels();
             Instance._panelCache.Clear();
             Instance._panelNames.Clear();
             Instance._panelLoadingTasks.Clear();
+            Instance._layerNextOrderOffset.Clear();
 
             LogKit.Log("[UIKit] 已强制销毁所有面板并清理缓存");
         }
@@ -1020,21 +972,30 @@ namespace StellarFramework.UI
 
         private async UniTask<TPanel> OpenPanelInternalAsync<TPanel>(UIPanelDataBase data) where TPanel : UIPanelBase
         {
-            TPanel panel = await GetOrLoadPanelInternalAsync<TPanel>();
-            if (_isDisposed || this == null)
+            BeginInputTransition();
+            try
             {
-                return null;
-            }
+                TPanel panel = await GetOrLoadPanelInternalAsync<TPanel>();
+                if (_isDisposed || this == null)
+                {
+                    return null;
+                }
 
-            if (panel == null)
+                if (panel == null)
+                {
+                    Debug.LogError(
+                        $"[UIKit] OpenPanelAsync 失败: 面板创建失败, Panel={typeof(TPanel).Name}, DataType={data?.GetType().Name ?? "null"}");
+                    return null;
+                }
+
+                OpenExistingPanel(panel, data);
+                await RunOpenAnimationSafeAsync(panel, _destroyCts != null ? _destroyCts.Token : CancellationToken.None);
+                return panel;
+            }
+            finally
             {
-                Debug.LogError(
-                    $"[UIKit] OpenPanelAsync 失败: 面板创建失败, Panel={typeof(TPanel).Name}, DataType={data?.GetType().Name ?? "null"}");
-                return null;
+                EndInputTransition();
             }
-
-            OpenExistingPanel(panel, data);
-            return panel;
         }
 
         private void OpenExistingPanel(UIPanelBase panel, UIPanelDataBase data)
@@ -1050,11 +1011,59 @@ namespace StellarFramework.UI
                 panel.gameObject.SetActive(true);
             }
 
+            ApplyPanelSortingOrder(panel);
+            AttachOrShowModalBackdrop(panel);
             panel.transform.SetAsLastSibling();
             panel.CanvasGroup.alpha = 1f;
             panel.CanvasGroup.interactable = true;
             panel.CanvasGroup.blocksRaycasts = true;
             panel.OnOpen(data);
+        }
+
+        private static async UniTask RunOpenAnimationSafeAsync(UIPanelBase panel, CancellationToken token)
+        {
+            if (panel == null)
+            {
+                return;
+            }
+
+            try
+            {
+                await panel.PlayOpenAnimationAsync(token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[UIKit] PlayOpenAnimationAsync 异常: Panel={panel.GetType().Name}, Exception={ex.Message}");
+            }
+        }
+
+        private static async UniTask RunCloseAnimationSafeAsync(UIPanelBase panel, CancellationToken token)
+        {
+            if (panel == null || !panel.gameObject.activeSelf)
+            {
+                return;
+            }
+
+            if (panel.CanvasGroup != null)
+            {
+                panel.CanvasGroup.interactable = false;
+                panel.CanvasGroup.blocksRaycasts = false;
+            }
+
+            try
+            {
+                await panel.PlayCloseAnimationAsync(token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[UIKit] PlayCloseAnimationAsync 异常: Panel={panel.GetType().Name}, Exception={ex.Message}");
+            }
         }
 
         #endregion
@@ -1083,6 +1092,31 @@ namespace StellarFramework.UI
         #endregion
 
         #region 内部逻辑 - 关闭
+
+        private async UniTask ClosePanelInternalAsync(Type panelType)
+        {
+            if (panelType == null || !_panelCache.TryGetValue(panelType, out UIPanelBase panel) || panel == null)
+            {
+                return;
+            }
+
+            if (_closingPanels.Contains(panelType))
+            {
+                return;
+            }
+
+            BeginInputTransition();
+            try
+            {
+                await RunCloseAnimationSafeAsync(panel, _destroyCts != null ? _destroyCts.Token : CancellationToken.None);
+            }
+            finally
+            {
+                EndInputTransition();
+            }
+
+            ClosePanelInternal(panelType);
+        }
 
         private void ClosePanelInternal(Type panelType)
         {
@@ -1134,9 +1168,11 @@ namespace StellarFramework.UI
 
             if (!panel.DestroyOnClose)
             {
+                HideOrDestroyModalBackdrop(panel, destroy: false);
                 return;
             }
 
+            HideOrDestroyModalBackdrop(panel, destroy: true);
             if (_panelNames.TryGetValue(panelType, out string panelName))
             {
                 _loadStrategy?.UnloadPanelPrefab(panelName);
@@ -1191,6 +1227,21 @@ namespace StellarFramework.UI
 
         private TPanel CreatePanelFromPrefab<TPanel>(GameObject prefab, string panelName) where TPanel : UIPanelBase
         {
+            TPanel panel = InstantiatePanelComponent<TPanel>(prefab, panelName, isMultiInstance: false);
+            if (panel == null)
+            {
+                return null;
+            }
+
+            Type panelType = typeof(TPanel);
+            _panelCache[panelType] = panel;
+            _panelNames[panelType] = panelName;
+            return panel;
+        }
+
+        private TPanel InstantiatePanelComponent<TPanel>(GameObject prefab, string panelName, bool isMultiInstance)
+            where TPanel : UIPanelBase
+        {
             if (_isDisposed)
             {
                 return null;
@@ -1242,11 +1293,8 @@ namespace StellarFramework.UI
             rt.localPosition = Vector3.zero;
             go.SetActive(false);
 
+            panel.IsMultiInstance = isMultiInstance;
             panel.OnInit();
-
-            Type panelType = typeof(TPanel);
-            _panelCache[panelType] = panel;
-            _panelNames[panelType] = panelName;
             return panel;
         }
 
@@ -1517,6 +1565,7 @@ namespace StellarFramework.UI
                 HasRootCanvas = RootCanvas != null,
                 HasStaticCanvas = StaticCanvas != null,
                 HasDynamicCanvas = DynamicCanvas != null,
+                IsInputBlocked = _activeTransitionCount > 0,
                 LoadStrategyName = _loadStrategy != null ? _loadStrategy.GetType().Name : "null"
             };
 
@@ -1532,6 +1581,15 @@ namespace StellarFramework.UI
                 }
             }
 
+            for (int i = 0; i < _multiInstancePanels.Count; i++)
+            {
+                UIPanelBase multiPanel = _multiInstancePanels[i];
+                if (multiPanel != null && multiPanel.gameObject != null && multiPanel.gameObject.activeSelf)
+                {
+                    snapshot.ActiveMultiInstancePanels.Add(multiPanel.GetType().Name);
+                }
+            }
+
             foreach (Type loadingType in _panelLoadingTasks.Keys)
             {
                 snapshot.LoadingPanels.Add(loadingType != null ? loadingType.Name : "null");
@@ -1540,6 +1598,7 @@ namespace StellarFramework.UI
             snapshot.CachedPanels.Sort(StringComparer.Ordinal);
             snapshot.ActivePanels.Sort(StringComparer.Ordinal);
             snapshot.LoadingPanels.Sort(StringComparer.Ordinal);
+            snapshot.ActiveMultiInstancePanels.Sort(StringComparer.Ordinal);
             return snapshot;
         }
 
@@ -1631,6 +1690,9 @@ namespace StellarFramework.UI
                     DestroyImmediate(RootCanvas.gameObject);
                 }
             }
+
+            ClearMultiInstancePanels();
+            ClearModalAndOrderState();
 
             _panelLoadingTasks.Clear();
             _panelCache.Clear();

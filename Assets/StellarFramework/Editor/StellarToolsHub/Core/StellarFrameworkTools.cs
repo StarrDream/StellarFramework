@@ -40,17 +40,92 @@ namespace StellarFramework.Editor
             window.Show();
         }
 
+        public readonly struct ToolModuleDescriptor
+        {
+            public readonly string Group;
+            public readonly string Title;
+            public readonly int Order;
+            public readonly Type ModuleType;
+
+            public ToolModuleDescriptor(string group, string title, int order, Type moduleType)
+            {
+                Group = group;
+                Title = title;
+                Order = order;
+                ModuleType = moduleType;
+            }
+        }
+
         private readonly List<ToolModule> _allModules = new List<ToolModule>();
         public static void OpenModule<T>() where T : ToolModule
         {
+            OpenModule(typeof(T));
+        }
+
+        public static void OpenModule(Type moduleType)
+        {
+            if (moduleType == null)
+            {
+                return;
+            }
+
             ShowWindow();
             var window = GetWindow<StellarFrameworkTools>();
-            ToolModule module = window._allModules.FirstOrDefault(item => item is T);
-            if (module != null) window.SelectModule(module);
+            ToolModule module = window._allModules.FirstOrDefault(item => item.GetType() == moduleType);
+            if (module != null)
+            {
+                window.SelectModule(module);
+                window.Focus();
+            }
         }
+
+        /// <summary>
+        /// 返回当前工程已加载且满足依赖约束的 ToolsHub 模块元数据，供 Scene 悬浮栏与右键快捷菜单复用。
+        /// </summary>
+        public static IReadOnlyList<ToolModuleDescriptor> GetAvailableModules(params string[] groups)
+        {
+            HashSet<string> groupFilter = groups != null && groups.Length > 0
+                ? new HashSet<string>(groups, StringComparer.Ordinal)
+                : null;
+
+            var list = new List<ToolModuleDescriptor>();
+            foreach (Type type in GetToolModuleTypes())
+            {
+                if (type == null || type.IsAbstract)
+                {
+                    continue;
+                }
+
+                StellarToolAttribute attr = type.GetCustomAttribute<StellarToolAttribute>();
+                if (attr == null || !IsModuleAvailable(attr))
+                {
+                    continue;
+                }
+
+                if (groupFilter != null && !groupFilter.Contains(attr.Group))
+                {
+                    continue;
+                }
+
+                list.Add(new ToolModuleDescriptor(attr.Group, attr.Title, attr.Order, type));
+            }
+
+            return list
+                .OrderBy(item => GetGroupOrder(item.Group))
+                .ThenBy(item => item.Order)
+                .ThenBy(item => item.Title, StringComparer.Ordinal)
+                .ToArray();
+        }
+
+        private static readonly HashSet<string> DefaultCollapsedGroups = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "生产力",
+            "常用工具"
+        };
 
         private Dictionary<string, List<ToolModule>> _groupedModules = new Dictionary<string, List<ToolModule>>();
         private readonly Dictionary<ToolModule, Button> _moduleButtons = new Dictionary<ToolModule, Button>();
+        private readonly Dictionary<string, bool> _groupFoldoutStates = new Dictionary<string, bool>(StringComparer.Ordinal);
 
         private ToolModule _currentModule;
         private string _search = string.Empty;
@@ -419,18 +494,37 @@ namespace StellarFramework.Editor
                     }
                 }
 
-                Label groupLabel = new Label(group.Key)
+                bool hasCurrentModule = _currentModule != null && modules.Contains(_currentModule);
+                bool defaultExpanded = !DefaultCollapsedGroups.Contains(group.Key);
+                if (!_groupFoldoutStates.TryGetValue(group.Key, out bool isExpanded))
                 {
+                    isExpanded = defaultExpanded;
+                    _groupFoldoutStates[group.Key] = isExpanded;
+                }
+
+                bool effectiveExpanded = !string.IsNullOrEmpty(_search) || hasCurrentModule || isExpanded;
+                string groupKey = group.Key;
+                Foldout groupFoldout = new Foldout
+                {
+                    text = $"{group.Key} ({modules.Count})",
+                    value = effectiveExpanded,
                     style =
                     {
+                        marginTop = 8,
+                        marginBottom = 4,
                         unityFontStyleAndWeight = FontStyle.Bold,
                         color = TextSecondary,
-                        marginTop = 10,
-                        marginBottom = 6,
                         fontSize = 11
                     }
                 };
-                _sidebarScrollView.Add(groupLabel);
+                groupFoldout.RegisterValueChangedCallback(evt =>
+                {
+                    if (evt.target == groupFoldout && string.IsNullOrEmpty(_search))
+                    {
+                        _groupFoldoutStates[groupKey] = evt.newValue;
+                    }
+                });
+                _sidebarScrollView.Add(groupFoldout);
 
                 foreach (ToolModule module in modules)
                 {
@@ -439,8 +533,10 @@ namespace StellarFramework.Editor
                         text = module.Title
                     };
                     button.style.unityTextAlign = TextAnchor.MiddleLeft;
-                    button.style.height = 36;
+                    button.style.height = 34;
                     button.style.marginBottom = 4;
+                    button.style.unityFontStyleAndWeight = FontStyle.Normal;
+                    button.style.fontSize = 12;
                     button.style.backgroundColor = module == _currentModule ? AccentDark : CardBackgroundSoft;
                     button.style.color = TextPrimary;
                     button.style.borderTopLeftRadius = 8;
@@ -457,7 +553,7 @@ namespace StellarFramework.Editor
                     button.style.borderBottomColor = BorderColor;
                     button.style.paddingLeft = 12;
                     _moduleButtons[module] = button;
-                    _sidebarScrollView.Add(button);
+                    groupFoldout.Add(button);
                 }
             }
         }
@@ -516,7 +612,11 @@ namespace StellarFramework.Editor
                 {
                     style =
                     {
-                        flexGrow = 1f
+                        flexGrow = 1f,
+                        paddingLeft = 16,
+                        paddingRight = 16,
+                        paddingTop = 14,
+                        paddingBottom = 16
                     }
                 };
 

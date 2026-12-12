@@ -581,7 +581,7 @@ namespace StellarFramework.Editor.Modules
     // 框架核心组
     // =========================================================
 
-    [StellarTool("字典序列化 (增强)", "框架核心", 20)]
+    [StellarTool("字典序列化 (增强)", "常用工具", 20)]
     public class DictionarySerializerHubModule : ToolModule
     {
         private readonly DictionarySerializerWindow _panel = new DictionarySerializerWindow();
@@ -601,7 +601,7 @@ namespace StellarFramework.Editor.Modules
     }
 
 #if STELLARFRAMEWORK_NEWTONSOFT_JSON
-    [StellarTool("列表序列化 (增强)", "框架核心", 20)]
+    [StellarTool("列表序列化 (增强)", "常用工具", 21)]
     public class ListSerializerWindowHubModule : ToolModule
     {
         private readonly ListSerializerWindow _panel = new ListSerializerWindow();
@@ -621,7 +621,7 @@ namespace StellarFramework.Editor.Modules
     }
 #endif
 
-    [StellarTool("脚本内容复制", "框架核心", 1)]
+    [StellarTool("脚本内容复制", "常用工具", 22)]
     public class FolderCopyHubModule : ToolModule
     {
         private readonly FolderContentCopyTool _panel = new FolderContentCopyTool();
@@ -644,7 +644,7 @@ namespace StellarFramework.Editor.Modules
     // 初始化目录
     // =========================================================
 
-    [StellarTool("创建初始化目录", "框架核心", 30)]
+    [StellarTool("创建初始化目录", "常用工具", 23)]
     public class InitProjectFoldersModule : ToolModule
     {
         public override string Icon => "d_Folder Icon";

@@ -27,7 +27,13 @@ namespace StellarFramework.Pool
         private readonly Action<T> _allocateMethod;
         private readonly Action<T> _recycleMethod;
         private readonly Action<T> _destroyMethod;
-        private readonly int _maxCount;
+        private int _maxCount;
+
+        /// <summary>当前池内空闲缓存的对象数量。</summary>
+        public int CachedCount => _pool.Count;
+
+        /// <summary>池允许保留的最大空闲对象上限。</summary>
+        public int MaxCount => _maxCount;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private readonly HashSet<T> _checkSet = new HashSet<T>();
@@ -55,7 +61,46 @@ namespace StellarFramework.Pool
             _allocateMethod = allocateMethod;
             _recycleMethod = recycleMethod;
             _destroyMethod = destroyMethod;
-            _maxCount = maxCount;
+            _maxCount = Math.Max(0, maxCount);
+        }
+
+        /// <summary>动态调整池容量上限；调低时会立即销毁多余空闲对象。</summary>
+        public void SetMaxCount(int maxCount)
+        {
+            _maxCount = Math.Max(0, maxCount);
+            while (_pool.Count > _maxCount)
+            {
+                T item = _pool.Pop();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                _checkSet.Remove(item);
+#endif
+                _destroyMethod?.Invoke(item);
+            }
+        }
+
+        /// <summary>预先创建并缓存指定数量的空闲对象（受 <see cref="MaxCount"/> 上限约束）。</summary>
+        public void Prewarm(int count)
+        {
+            if (_factoryMethod == null || count <= 0)
+            {
+                return;
+            }
+
+            int target = Math.Min(count, _maxCount - _pool.Count);
+            for (int i = 0; i < target; i++)
+            {
+                T item = _factoryMethod.Invoke();
+                if (item == null)
+                {
+                    break;
+                }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                _checkSet.Add(item);
+#endif
+                _recycleMethod?.Invoke(item);
+                _pool.Push(item);
+            }
         }
 
         /// <summary>
