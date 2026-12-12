@@ -39,12 +39,15 @@ namespace StellarFramework.Editor.Modules
 
         public static string GetProjectRoot(string overrideProjectRoot = null)
         {
-            if (!string.IsNullOrWhiteSpace(overrideProjectRoot))
-            {
-                return Path.GetFullPath(overrideProjectRoot);
-            }
+            return StellarFrameworkPathUtility.GetProjectRoot(overrideProjectRoot);
+        }
 
-            return Directory.GetParent(Application.dataPath)?.FullName ?? Application.dataPath;
+        /// <summary>
+        /// 解析随包内置的 AI Skills 物理目录（同时兼容 Assets/StellarFramework 与 UPM PackageCache 安装形态）。
+        /// </summary>
+        public static string GetBundledRootAbsolutePath(string overrideProjectRoot = null)
+        {
+            return StellarFrameworkPathUtility.ResolveAbsolutePath(BundledRootAssetPath, overrideProjectRoot);
         }
 
         public static bool IsDeployed(string projectRoot = null)
@@ -70,7 +73,7 @@ namespace StellarFramework.Editor.Modules
         public static string ReadSkillPreview(string skillName, string projectRoot = null)
         {
             string root = GetProjectRoot(projectRoot);
-            string bundledPath = Path.Combine(root, BundledRootAssetPath.Replace('/', Path.DirectorySeparatorChar), skillName, "SKILL.md");
+            string bundledPath = Path.Combine(GetBundledRootAbsolutePath(projectRoot), skillName, "SKILL.md");
             if (File.Exists(bundledPath))
             {
                 return File.ReadAllText(bundledPath, Encoding.UTF8);
@@ -89,12 +92,12 @@ namespace StellarFramework.Editor.Modules
         {
             var result = new DeployResult();
             string root = GetProjectRoot(overrideProjectRoot);
-            string bundledRoot = Path.Combine(root, BundledRootAssetPath.Replace('/', Path.DirectorySeparatorChar));
+            string bundledRoot = GetBundledRootAbsolutePath(overrideProjectRoot);
 
             if (!Directory.Exists(bundledRoot))
             {
                 result.Success = false;
-                result.Message = $"未找到随包内置的 AI Skills 源目录：{BundledRootAssetPath}";
+                result.Message = $"未找到随包内置的 AI Skills 源目录：{bundledRoot}";
                 return result;
             }
 

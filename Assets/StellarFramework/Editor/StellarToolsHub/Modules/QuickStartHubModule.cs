@@ -364,20 +364,22 @@ namespace StellarFramework.Editor.Modules
                         return;
                     }
 
+                    string resolvedScenePath = StellarFrameworkPathUtility.ResolveAssetPath(entry.TargetPath);
                     if (!File.Exists(ToAbsoluteProjectPath(entry.TargetPath)))
                     {
-                        Debug.LogError($"[QuickStart] 找不到场景: {entry.TargetPath}");
+                        Debug.LogError($"[QuickStart] 找不到场景: {resolvedScenePath}");
                         return;
                     }
 
-                    EditorSceneManager.OpenScene(entry.TargetPath, OpenSceneMode.Single);
+                    EditorSceneManager.OpenScene(resolvedScenePath, OpenSceneMode.Single);
                     return;
 
                 case QuickStartActionKind.OpenDoc:
-                    UnityEngine.Object docAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(entry.TargetPath);
+                    string resolvedDocPath = StellarFrameworkPathUtility.ResolveAssetPath(entry.TargetPath);
+                    UnityEngine.Object docAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(resolvedDocPath);
                     if (docAsset == null)
                     {
-                        Debug.LogError($"[QuickStart] 找不到文档: {entry.TargetPath}");
+                        Debug.LogError($"[QuickStart] 找不到文档: {resolvedDocPath}");
                         return;
                     }
 
@@ -596,9 +598,7 @@ namespace StellarFramework.Editor.Modules
 
         private static string ToAbsoluteProjectPath(string assetPath)
         {
-            string projectRoot = Directory.GetParent(Application.dataPath)?.FullName ?? Application.dataPath;
-            string normalizedPath = assetPath.Replace('/', Path.DirectorySeparatorChar);
-            return Path.Combine(projectRoot, normalizedPath);
+            return StellarFrameworkPathUtility.ResolveAbsolutePath(assetPath);
         }
 
         private static string FindResourcesAssetPath(string assetNameWithoutExtension)

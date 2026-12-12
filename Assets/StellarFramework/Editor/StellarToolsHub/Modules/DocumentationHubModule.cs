@@ -217,7 +217,7 @@ namespace StellarFramework.Editor.Modules
         private void RefreshDocs()
         {
             _docs.Clear();
-            string rootPath = Application.dataPath + "/StellarFramework";
+            string rootPath = StellarFrameworkPathUtility.GetFrameworkRootAbsolutePath();
             if (!Directory.Exists(rootPath))
             {
                 return;
