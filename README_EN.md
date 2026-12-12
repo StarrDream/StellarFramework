@@ -4,7 +4,7 @@ A commercial-grade, modular C# framework for Unity projects. This repository sup
 
 Release: **2.0.0**
 
-Dev source commit: [6ac1438209b5c1fec549b5378f84d63d061e3069](https://github.com/StarrDream/StellarFramework.Dev/commit/6ac1438209b5c1fec549b5378f84d63d061e3069)
+Dev source commit: [b1fc175a4103db2af1d16062c49dc2d0277ef8ac](https://github.com/StarrDream/StellarFramework.Dev/commit/b1fc175a4103db2af1d16062c49dc2d0277ef8ac)
 
 ## Quick Installation
 
@@ -15,6 +15,8 @@ In Unity, open `Window → Package Manager → + → Add package from git URL...
 ```text
 https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework#v2.0.0
 ```
+
+> **Zero-Error UPM Experience**: Because Unity UPM disallows Git URLs in `package.json` dependencies, `UpmDependencyBootstrap` automatically installs the core `UniTask` dependency on first import into a blank project, while optional adapters (`YooAsset`, `HybridCLR`, `Addressables`, `TMP`) are gated via `versionDefines + defineConstraints` (**0 compile errors** when uninstalled) and can be installed in 1 click from `StellarFramework → Tools Hub → Kit 安装状态`.
 
 ### 2. Sample Project & Scenario Presets (`.unitypackage`)
 
@@ -62,7 +64,7 @@ flowchart LR
     View -->|"read-only query"| Model
 ~~~
 
-Source: `Assets/StellarFramework/Runtime/Core/Architecture/StellarFramework.cs` and `StellarBootstrapBase.cs`. Read the [MSV architecture guide](https://github.com/StarrDream/StellarFramework.Dev/blob/6ac1438209b5c1fec549b5378f84d63d061e3069/Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md).
+Source: `Assets/StellarFramework/Runtime/Core/Architecture/StellarFramework.cs` and `StellarBootstrapBase.cs`. Read the [MSV architecture guide](https://github.com/StarrDream/StellarFramework.Dev/blob/b1fc175a4103db2af1d16062c49dc2d0277ef8ac/Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md).
 
 ## Kit Guide
 

@@ -1,28 +1,35 @@
 {
-  "name": "StellarFramework.LocalizationKit.TMP.Editor",
-  "rootNamespace": "StellarFramework.Localization.TMP.Editor",
-  "references": [
-    "StellarFramework.LocalizationKit.Core",
-    "StellarFramework.LocalizationKit.Editor",
-    "StellarFramework.LocalizationKit.UnityUGUIAdapter",
-    "StellarFramework.LocalizationKit.TMPAdapter",
-    "Unity.TextMeshPro"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [
-    {
-      "name": "com.unity.textmeshpro",
-      "expression": "3.0.0",
-      "define": "STELLAR_LOCALIZATION_TMP"
-    }
-  ],
-  "noEngineReferences": false
+    "name": "StellarFramework.LocalizationKit.TMP.Editor",
+    "rootNamespace": "StellarFramework.Localization.TMP.Editor",
+    "references": [
+        "StellarFramework.LocalizationKit.Core",
+        "StellarFramework.LocalizationKit.Editor",
+        "StellarFramework.LocalizationKit.UnityUGUIAdapter",
+        "StellarFramework.LocalizationKit.TMPAdapter",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "STELLAR_TMP"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.textmeshpro",
+            "expression": "3.0.0",
+            "define": "STELLAR_LOCALIZATION_TMP"
+        },
+        {
+            "name": "com.unity.textmeshpro",
+            "expression": "1.0.0",
+            "define": "STELLAR_TMP"
+        }
+    ],
+    "noEngineReferences": false
 }

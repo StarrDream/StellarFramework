@@ -1,20 +1,36 @@
 {
-  "name": "StellarFramework.ToolsHub.HotUpdatePublisher.YooAsset.Editor",
-  "rootNamespace": "StellarFramework.Editor.HotUpdatePublisher",
-  "references": [
-    "StellarFramework.ToolsHub.HotUpdatePublisher.Editor",
-    "StellarFramework.ToolsHub.YooAssetBuild.Editor",
-    "StellarFramework.ResKit.CodeUpdate.HybridCLR",
-    "YooAsset.Editor",
-    "YooAsset"
-  ],
-  "includePlatforms": ["Editor"],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "StellarFramework.ToolsHub.HotUpdatePublisher.YooAsset.Editor",
+    "rootNamespace": "StellarFramework.Editor.HotUpdatePublisher",
+    "references": [
+        "StellarFramework.ToolsHub.HotUpdatePublisher.Editor",
+        "StellarFramework.ToolsHub.YooAssetBuild.Editor",
+        "StellarFramework.ResKit.CodeUpdate.HybridCLR",
+        "YooAsset.Editor",
+        "YooAsset"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "STELLARFRAMEWORK_YOOASSET_2",
+        "STELLAR_UNITASK"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.tuyoogame.yooasset",
+            "expression": "[2.3.15,3.0.0)",
+            "define": "STELLARFRAMEWORK_YOOASSET_2"
+        },
+        {
+            "name": "com.cysharp.unitask",
+            "expression": "2.0.0",
+            "define": "STELLAR_UNITASK"
+        }
+    ],
+    "noEngineReferences": false
 }

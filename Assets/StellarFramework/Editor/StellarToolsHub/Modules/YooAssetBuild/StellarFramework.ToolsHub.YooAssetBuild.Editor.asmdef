@@ -1,7 +1,23 @@
 {
-  "name": "StellarFramework.ToolsHub.YooAssetBuild.Editor",
-  "rootNamespace": "StellarFramework.Editor.ResourceBuild",
-  "references": ["StellarFramework.ToolsHub.Editor", "YooAsset.Editor", "YooAsset"],
-  "includePlatforms": ["Editor"],
-  "autoReferenced": true
+    "name": "StellarFramework.ToolsHub.YooAssetBuild.Editor",
+    "rootNamespace": "StellarFramework.Editor.ResourceBuild",
+    "references": [
+        "StellarFramework.ToolsHub.Editor",
+        "YooAsset.Editor",
+        "YooAsset"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "STELLARFRAMEWORK_YOOASSET_2"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.tuyoogame.yooasset",
+            "expression": "[2.3.15,3.0.0)",
+            "define": "STELLARFRAMEWORK_YOOASSET_2"
+        }
+    ]
 }

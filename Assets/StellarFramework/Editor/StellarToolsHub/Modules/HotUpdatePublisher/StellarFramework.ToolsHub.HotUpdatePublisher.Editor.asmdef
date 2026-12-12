@@ -1,19 +1,27 @@
 {
-  "name": "StellarFramework.ToolsHub.HotUpdatePublisher.Editor",
-  "rootNamespace": "StellarFramework.Editor.HotUpdatePublisher",
-  "references": [
-    "StellarFramework.ToolsHub.Editor",
-    "StellarFramework.ResKit.CodeUpdate.HybridCLR"
-  ],
-  "includePlatforms": [
-    "Editor"
-  ],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "StellarFramework.ToolsHub.HotUpdatePublisher.Editor",
+    "rootNamespace": "StellarFramework.Editor.HotUpdatePublisher",
+    "references": [
+        "StellarFramework.ToolsHub.Editor",
+        "StellarFramework.ResKit.CodeUpdate.HybridCLR"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "STELLAR_UNITASK"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.cysharp.unitask",
+            "expression": "2.0.0",
+            "define": "STELLAR_UNITASK"
+        }
+    ],
+    "noEngineReferences": false
 }

@@ -20,12 +20,14 @@ namespace StellarFramework.Editor.Modules
             new KitAssemblyInfo("BindableKit", "StellarFramework.BindableKit"),
             new KitAssemblyInfo("ConfigKit.Core", "StellarFramework.ConfigKit.Core"),
             new KitAssemblyInfo("ConfigKit.NewtonsoftJson", "StellarFramework.ConfigKit.Json", true),
+            new KitAssemblyInfo("ConfigKit.ResKitAdapter", "StellarFramework.ConfigKit.ResKit", true),
             new KitAssemblyInfo("EventKit", "StellarFramework.EventKit"),
             new KitAssemblyInfo("FSMKit", "StellarFramework.FSMKit"),
             new KitAssemblyInfo("HttpKit", "StellarFramework.HttpKit"),
             new KitAssemblyInfo("HttpKit.UGUI", "StellarFramework.HttpKit.UGUI", true),
             new KitAssemblyInfo("LocalizationKit.Core", "StellarFramework.LocalizationKit.Core"),
             new KitAssemblyInfo("LocalizationKit.UGUI", "StellarFramework.LocalizationKit.UnityUGUIAdapter", true),
+            new KitAssemblyInfo("LocalizationKit.ResKitAdapter", "StellarFramework.LocalizationKit.ResKit", true),
             new KitAssemblyInfo("LocalizationKit.TMP", "StellarFramework.LocalizationKit.TMPAdapter", true),
             new KitAssemblyInfo("LogKit", "StellarFramework.LogKit"),
             new KitAssemblyInfo("PoolKit", "StellarFramework.PoolKit"),
@@ -61,6 +63,8 @@ namespace StellarFramework.Editor.Modules
                 $"已识别 {installedCount}/{KnownKits.Length} 个 Kit / Adapter。此结果基于当前实际加载程序集，刷新或重新编译后会自动更新。",
                 MessageType.Info);
 
+            DrawUpmDependenciesSection();
+            GUILayout.Space(10);
             DrawSection("核心 Kit", loadedAssemblies, false);
             GUILayout.Space(8);
             DrawSection("可选 Adapter 与能力", loadedAssemblies, true);
@@ -69,6 +73,40 @@ namespace StellarFramework.Editor.Modules
             if (GUILayout.Button("重新扫描", Window.PrimaryButtonStyle))
             {
                 Window.Repaint();
+            }
+        }
+
+        private void DrawUpmDependenciesSection()
+        {
+            EditorGUILayout.LabelField("UPM 第三方依赖（可选插件按需一键安装，安装后自动激活对应适配器）", EditorStyles.boldLabel);
+            if (UpmDependencyBootstrap.IsInstalling)
+            {
+                EditorGUILayout.HelpBox(
+                    $"正在安装 {UpmDependencyBootstrap.ActiveInstallLabel}，请稍候...",
+                    MessageType.Info);
+            }
+
+            foreach (UpmDependencyBootstrap.OptionalUpmPackageSpec pkg in UpmDependencyBootstrap.ManagedPackages)
+            {
+                bool installed = UpmDependencyBootstrap.IsPackageInstalled(pkg.PackageId);
+                using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+                {
+                    using (new EditorGUILayout.VerticalScope())
+                    {
+                        EditorGUILayout.LabelField(
+                            installed ? $"✓  {pkg.DisplayName}" : $"○  {pkg.DisplayName}",
+                            installed ? EditorStyles.boldLabel : EditorStyles.label);
+                        EditorGUILayout.LabelField(pkg.Description, EditorStyles.wordWrappedMiniLabel);
+                    }
+
+                    using (new EditorGUI.DisabledScope(installed || UpmDependencyBootstrap.IsInstalling))
+                    {
+                        if (GUILayout.Button(installed ? "已安装" : "一键安装", GUILayout.Width(84), GUILayout.Height(26)))
+                        {
+                            UpmDependencyBootstrap.InstallPackage(pkg.DisplayName, pkg.InstallSpec, (_, __) => Window.Repaint());
+                        }
+                    }
+                }
             }
         }
 

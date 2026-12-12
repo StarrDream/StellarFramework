@@ -1,19 +1,35 @@
 {
-  "name": "StellarFramework.ToolsHub.HotUpdatePublisher.HybridCLR.Editor",
-  "rootNamespace": "StellarFramework.Editor.HotUpdatePublisher",
-  "references": [
-    "StellarFramework.ToolsHub.HotUpdatePublisher.Editor",
-    "StellarFramework.ToolsHub.ResKit.CodeUpdate.HybridCLR.Editor",
-    "StellarFramework.ResKit.CodeUpdate.HybridCLR",
-    "HybridCLR.Editor"
-  ],
-  "includePlatforms": ["Editor"],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "StellarFramework.ToolsHub.HotUpdatePublisher.HybridCLR.Editor",
+    "rootNamespace": "StellarFramework.Editor.HotUpdatePublisher",
+    "references": [
+        "StellarFramework.ToolsHub.HotUpdatePublisher.Editor",
+        "StellarFramework.ToolsHub.ResKit.CodeUpdate.HybridCLR.Editor",
+        "StellarFramework.ResKit.CodeUpdate.HybridCLR",
+        "HybridCLR.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "HYBRIDCLR_ENABLE",
+        "STELLAR_UNITASK"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.code-philosophy.hybridclr",
+            "expression": "1.0.0",
+            "define": "HYBRIDCLR_ENABLE"
+        },
+        {
+            "name": "com.cysharp.unitask",
+            "expression": "2.0.0",
+            "define": "STELLAR_UNITASK"
+        }
+    ],
+    "noEngineReferences": false
 }

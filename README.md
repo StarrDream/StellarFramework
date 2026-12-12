@@ -4,7 +4,7 @@ StellarFramework 是面向 Unity 项目的商业化模块化 C# 框架。此仓�
 
 发布版本：**2.0.0**
 
-Dev 源码提交：[6ac1438209b5c1fec549b5378f84d63d061e3069](https://github.com/StarrDream/StellarFramework.Dev/commit/6ac1438209b5c1fec549b5378f84d63d061e3069)
+Dev 源码提交：[b1fc175a4103db2af1d16062c49dc2d0277ef8ac](https://github.com/StarrDream/StellarFramework.Dev/commit/b1fc175a4103db2af1d16062c49dc2d0277ef8ac)
 
 ## 快速接入（两种方式）
 
@@ -15,6 +15,8 @@ Dev 源码提交：[6ac1438209b5c1fec549b5378f84d63d061e3069](https://github.com
 ```text
 https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework#v2.0.0
 ```
+
+> **零报错开箱说明**：由于 Unity UPM 规范不允许在 `package.json` 中直接写 Git URL 依赖，首次导入空工程时，`UpmDependencyBootstrap` 会自动拉取核心异步依赖 `UniTask`；而 `YooAsset`、`HybridCLR`、`Addressables` 等可选热更插件均已通过 `versionDefines + defineConstraints` 隔离（未安装时 **0 编译报错**），需要时打开 `StellarFramework → Tools Hub → Kit 安装状态` 一键安装即可自动激活。
 
 ### 2. 打开案例工程并按预设导出 `.unitypackage`
 
@@ -62,7 +64,7 @@ flowchart LR
     View -->|"只读查询"| Model
 ~~~
 
-源码位于 `Assets/StellarFramework/Runtime/Core/Architecture/StellarFramework.cs` 与 `StellarBootstrapBase.cs`。阅读 [快速开始](Assets/StellarFramework/FrameworkDoc/00-Overview/快速开始.md) 或 [MSV 架构说明](https://github.com/StarrDream/StellarFramework.Dev/blob/6ac1438209b5c1fec549b5378f84d63d061e3069/Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md)。
+源码位于 `Assets/StellarFramework/Runtime/Core/Architecture/StellarFramework.cs` 与 `StellarBootstrapBase.cs`。阅读 [快速开始](Assets/StellarFramework/FrameworkDoc/00-Overview/快速开始.md) 或 [MSV 架构说明](https://github.com/StarrDream/StellarFramework.Dev/blob/b1fc175a4103db2af1d16062c49dc2d0277ef8ac/Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md)。
 
 ## Kit 介绍
 

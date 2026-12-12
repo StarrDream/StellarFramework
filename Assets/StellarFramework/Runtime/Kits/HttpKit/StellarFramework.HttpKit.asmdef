@@ -11,12 +11,19 @@
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": true,
-    "defineConstraints": [],
+    "defineConstraints": [
+        "STELLAR_UNITASK"
+    ],
     "versionDefines": [
         {
             "name": "com.unity.ugui",
             "expression": "1.0.0",
             "define": "STELLARFRAMEWORK_UGUI"
+        },
+        {
+            "name": "com.cysharp.unitask",
+            "expression": "2.0.0",
+            "define": "STELLAR_UNITASK"
         }
     ],
     "noEngineReferences": false

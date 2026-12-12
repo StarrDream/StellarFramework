@@ -13,12 +13,19 @@
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": true,
-    "defineConstraints": [],
+    "defineConstraints": [
+        "STELLAR_UNITASK"
+    ],
     "versionDefines": [
         {
             "name": "com.code-philosophy.hybridclr",
             "expression": "1.0.0",
             "define": "HYBRIDCLR_ENABLE"
+        },
+        {
+            "name": "com.cysharp.unitask",
+            "expression": "2.0.0",
+            "define": "STELLAR_UNITASK"
         }
     ],
     "noEngineReferences": false
