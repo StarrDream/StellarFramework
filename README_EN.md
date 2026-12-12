@@ -8,6 +8,14 @@
 
 A modular C# game framework for Unity 2022.3+. It provides a lightweight MSV architecture, standalone Kits (UI, resources, networking, saves, configs, audio, pooling, localization, screen adaptation), and Editor tooling. Every module is isolated by its own `.asmdef` so you can adopt only what you need or swap backends cleanly.
 
+## Features
+
+- **Out of the Box**: One-line UPM install with automatic core dependency setup, zero compile errors when optional adapters are absent, project scaffolding wizard, and an importable/removable `Tank Arena` UPM sample.
+- **Clear Boundaries**: Unidirectional MSV data flow where Views only consume read-only Model contracts and Services own all state mutations.
+- **Modular & Swappable**: Every Kit lives in its own `.asmdef`; resource loaders (Resources / AB / AA / YooAsset), config text sources, save storage backends, and audio loaders are interface-driven.
+- **Practical Runtime Details Built In**: SafeArea/cutout/rounded-corner screen adaptation, multi-account HTTP session isolation, atomic config hot-reload, checksummed save backup/recovery, Disable-Domain-Reload safety, and cross-platform support (Desktop / Mobile / WebGL / OpenHarmony).
+- **Editor & AI Tooling**: ToolsHub bundles a doc viewer, optional package installer, quick developer utilities, and optional AI Skills + Python audit scripts.
+
 ## Installation
 
 ### Unity Package Manager (Recommended)
@@ -111,7 +119,7 @@ The package includes `AGENTS.md`, 6 domain Skills, and 11 stdlib-only Python 3 s
 
 ## Related Repositories
 
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and test suites (source commit: [630e9545d1b1451ad39216f4fd21d20843f8e31a](https://github.com/StarrDream/StellarFramework.Dev/commit/630e9545d1b1451ad39216f4fd21d20843f8e31a))
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and test suites (source commit: [75ccab8524977a263c246c3a3257efc66e584be0](https://github.com/StarrDream/StellarFramework.Dev/commit/75ccab8524977a263c246c3a3257efc66e584be0))
 - [StellarFramework.Extensions](https://github.com/StarrDream/StellarFramework.Extensions): Algorithms, World, and Flow extension Kits
 - Inspiration: [QFramework](https://github.com/liangxiegame/QFramework)
 

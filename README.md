@@ -8,6 +8,14 @@
 
 基于 Unity 2022.3+ 的模块化 C# 游戏框架。包含 MSV 分层架构、常用基础 Kit（UI、资源、网络、存档、配置、音频、对象池、本地化、屏幕适配等）与编辑器工具集，各模块均通过 `.asmdef` 独立拆分，可按需使用或替换底层实现。
 
+## 特点
+
+- **开箱即用**：支持 UPM 一行引入与自动补齐核心依赖，可选热更/扩展插件默认门控不报错，内置新项目向导和可按需导入/移除的 `Tank Arena` 示例。
+- **边界清晰**：MSV 单向数据流，View 只能通过只读接口读取和订阅 Model，状态修改收口到 Service，减少模块间相互耦合。
+- **模块化、可替换**：每个 Kit 独立 `.asmdef`，资源后端（Resources / AB / AA / YooAsset）、配置数据源、存档存储与音频加载均基于接口解耦。
+- **覆盖常见实战细节**：自带安全区/挖孔/圆角屏适配、多账号 HTTP 会话隔离、配置表原子热重载、存档校验与备份恢复、支持关闭 Domain Reload，跨桌面端/移动端/WebGL 通用。
+- **编辑器与 AI 辅助**：ToolsHub 集成文档中心、依赖状态管理、常用开发快捷工具，并随包附带可选的 AI Skills 与检查脚本。
+
 ## 安装
 
 ### 通过 Unity Package Manager（推荐）
@@ -113,7 +121,7 @@ public sealed class ShopPanel : StellarUIPanel
 
 ## 相关仓库
 
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev)：开发源码仓与完整测试套件（当前发布提交：[630e9545d1b1451ad39216f4fd21d20843f8e31a](https://github.com/StarrDream/StellarFramework.Dev/commit/630e9545d1b1451ad39216f4fd21d20843f8e31a)）
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev)：开发源码仓与完整测试套件（当前发布提交：[75ccab8524977a263c246c3a3257efc66e584be0](https://github.com/StarrDream/StellarFramework.Dev/commit/75ccab8524977a263c246c3a3257efc66e584be0)）
 - [StellarFramework.Extensions](https://github.com/StarrDream/StellarFramework.Extensions)：Algorithms、World、Flow 扩展模块
 - 致谢与参考：[QFramework](https://github.com/liangxiegame/QFramework)
 
