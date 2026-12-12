@@ -216,12 +216,19 @@ def cmd_inspect(root: Path) -> int:
         if "UIAdaptationProfile" in p.name or "AdaptationProfile" in p.name
     ] if (root / "Assets").is_dir() else []
 
-    has_reskit_adapter = (
-        root / "Assets/StellarFramework/Runtime/Kits/UIKit/Adapters/ResKit/ResKitUILoadStrategy.cs"
-    ).is_file()
-    has_codegen = (
-        root / "Assets/StellarFramework/Editor/StellarToolsHub/Modules/UIKit/UIKitCodeGen.cs"
-    ).is_file()
+    framework_roots = [root / "Assets/StellarFramework", root / "Packages/com.starrdream.stellarframework"]
+    pkg_cache = root / "Library/PackageCache"
+    if pkg_cache.is_dir():
+        framework_roots.extend(sorted(p for p in pkg_cache.glob("com.starrdream.stellarframework*") if p.is_dir()))
+
+    has_reskit_adapter = any(
+        (fr / "Runtime/Kits/UIKit/Adapters/ResKit/ResKitUILoadStrategy.cs").is_file()
+        for fr in framework_roots
+    )
+    has_codegen = any(
+        (fr / "Editor/StellarToolsHub/Modules/UIKit/UIKitCodeGen.cs").is_file()
+        for fr in framework_roots
+    )
 
     panels: List[Dict[str, object]] = []
     assets = root / "Assets"

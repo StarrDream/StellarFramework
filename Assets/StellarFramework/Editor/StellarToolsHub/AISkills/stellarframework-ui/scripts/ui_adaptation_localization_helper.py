@@ -27,21 +27,65 @@ def should_skip(rel_posix: str) -> bool:
     ))
 
 
+def collect_upm_ids(root: Path) -> set:
+    ids = set()
+    for rel in ("Packages/manifest.json", "Packages/packages-lock.json"):
+        p = root / rel
+        if p.is_file():
+            try:
+                ids.update((json.loads(p.read_text(encoding="utf-8-sig")).get("dependencies") or {}).keys())
+            except (OSError, json.JSONDecodeError):
+                pass
+    return ids
+
+
+def is_asmdef_active(data: dict, upm_ids: set) -> bool:
+    constraints = [str(c).strip() for c in (data.get("defineConstraints") or []) if str(c).strip()]
+    if not constraints:
+        return True
+    vd_map: Dict[str, List[str]] = {}
+    for vd in (data.get("versionDefines") or []):
+        if isinstance(vd, dict) and vd.get("define") and vd.get("name"):
+            vd_map.setdefault(str(vd["define"]), []).append(str(vd["name"]))
+    for c in constraints:
+        if c.startswith("!"):
+            continue
+        pkgs = vd_map.get(c)
+        if pkgs and not any(pkg in upm_ids for pkg in pkgs):
+            return False
+    return True
+
+
+def find_search_roots(root: Path) -> List[Path]:
+    roots: List[Path] = []
+    for candidate in (root / "Assets", root / "Packages/com.starrdream.stellarframework"):
+        if candidate.is_dir():
+            roots.append(candidate)
+    pc = root / "Library/PackageCache"
+    if pc.is_dir():
+        roots.extend(sorted(p for p in pc.glob("com.starrdream.stellarframework*") if p.is_dir()))
+    return roots
+
+
 def cmd_inspect(root: Path) -> int:
     assets = root / "Assets"
+    upm_ids = collect_upm_ids(root)
     asmdefs: List[str] = []
     adaptation_profiles: List[str] = []
     loc_catalogs: List[str] = []
     loc_tables: List[str] = []
 
-    if assets.is_dir():
-        for p in assets.rglob("*.asmdef"):
+    for sr in find_search_roots(root):
+        for p in sr.rglob("*.asmdef"):
             try:
-                name = str(json.loads(p.read_text(encoding="utf-8-sig")).get("name", ""))
-                if "UIAdaptation" in name or "Localization" in name:
+                data = json.loads(p.read_text(encoding="utf-8-sig"))
+                name = str(data.get("name", ""))
+                if ("UIAdaptation" in name or "Localization" in name) and is_asmdef_active(data, upm_ids):
                     asmdefs.append(name)
             except (OSError, json.JSONDecodeError):
                 pass
+
+    if assets.is_dir():
         for p in assets.rglob("*.asset"):
             rel = p.relative_to(root).as_posix()
             n = p.name.lower()
@@ -58,6 +102,7 @@ def cmd_inspect(root: Path) -> int:
         "hasUIAdaptationKit": "StellarFramework.UIAdaptationKit" in asmdefs,
         "hasLocalizationCore": "StellarFramework.LocalizationKit.Core" in asmdefs,
         "hasLocalizationUGUI": "StellarFramework.LocalizationKit.UnityUGUIAdapter" in asmdefs,
+        "hasLocalizationResKit": "StellarFramework.LocalizationKit.ResKit" in asmdefs,
         "hasLocalizationTMP": "StellarFramework.LocalizationKit.TMPAdapter" in asmdefs,
         "hasLocalizationSettingsAdapter": "StellarFramework.LocalizationKit.SettingsAdapter" in asmdefs,
         "adaptationProfiles": sorted(adaptation_profiles),

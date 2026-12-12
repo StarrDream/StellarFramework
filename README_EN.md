@@ -4,7 +4,7 @@ A commercial-grade, modular C# framework for Unity projects. This repository sup
 
 Release: **2.0.0**
 
-Dev source commit: [2099efc2ac917b53f2ac57ff9e5665c00ed6b1d8](https://github.com/StarrDream/StellarFramework.Dev/commit/2099efc2ac917b53f2ac57ff9e5665c00ed6b1d8)
+Dev source commit: [b12180e9b1d02a012049a75ca68d22b3eb17fca6](https://github.com/StarrDream/StellarFramework.Dev/commit/b12180e9b1d02a012049a75ca68d22b3eb17fca6)
 
 ## Quick Installation
 
@@ -64,7 +64,7 @@ flowchart LR
     View -->|"read-only query"| Model
 ~~~
 
-Source: `Assets/StellarFramework/Runtime/Core/Architecture/StellarFramework.cs` and `StellarBootstrapBase.cs`. Read the [MSV architecture guide](https://github.com/StarrDream/StellarFramework.Dev/blob/2099efc2ac917b53f2ac57ff9e5665c00ed6b1d8/Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md).
+Source: `Assets/StellarFramework/Runtime/Core/Architecture/StellarFramework.cs` and `StellarBootstrapBase.cs`. Read the [MSV architecture guide](https://github.com/StarrDream/StellarFramework.Dev/blob/b12180e9b1d02a012049a75ca68d22b3eb17fca6/Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md).
 
 ## Kit Guide
 

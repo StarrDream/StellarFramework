@@ -41,19 +41,51 @@ def should_skip_business_file(rel_posix: str) -> bool:
     return rel_posix.startswith(skip_prefixes)
 
 
+def collect_upm_ids(root: Path) -> set:
+    ids = set()
+    for rel in ("Packages/manifest.json", "Packages/packages-lock.json"):
+        p = root / rel
+        if p.is_file():
+            try:
+                ids.update((json.loads(p.read_text(encoding="utf-8-sig")).get("dependencies") or {}).keys())
+            except (OSError, json.JSONDecodeError):
+                pass
+    return ids
+
+
+def is_asmdef_active(data: dict, upm_ids: set) -> bool:
+    constraints = [str(c).strip() for c in (data.get("defineConstraints") or []) if str(c).strip()]
+    if not constraints:
+        return True
+    vd_map: Dict[str, List[str]] = {}
+    for vd in (data.get("versionDefines") or []):
+        if isinstance(vd, dict) and vd.get("define") and vd.get("name"):
+            vd_map.setdefault(str(vd["define"]), []).append(str(vd["name"]))
+    for c in constraints:
+        if c.startswith("!"):
+            continue
+        pkgs = vd_map.get(c)
+        if pkgs and not any(pkg in upm_ids for pkg in pkgs):
+            return False
+    return True
+
+
 def read_asmdef_names(root: Path) -> List[str]:
     names: List[str] = []
-    assets = root / "Assets"
-    if not assets.is_dir():
-        return names
-    for path in assets.rglob("*.asmdef"):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
-            name = str(data.get("name", "")).strip()
-            if name.startswith("StellarFramework.ResKit"):
-                names.append(name)
-        except (OSError, json.JSONDecodeError):
-            continue
+    upm_ids = collect_upm_ids(root)
+    search_roots = [p for p in (root / "Assets", root / "Packages/com.starrdream.stellarframework") if p.is_dir()]
+    pc = root / "Library/PackageCache"
+    if pc.is_dir():
+        search_roots.extend(sorted(p for p in pc.glob("com.starrdream.stellarframework*") if p.is_dir()))
+    for sr in search_roots:
+        for path in sr.rglob("*.asmdef"):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8-sig"))
+                name = str(data.get("name", "")).strip()
+                if name.startswith("StellarFramework.ResKit") and is_asmdef_active(data, upm_ids):
+                    names.append(name)
+            except (OSError, json.JSONDecodeError):
+                continue
     return sorted(set(names))
 
 

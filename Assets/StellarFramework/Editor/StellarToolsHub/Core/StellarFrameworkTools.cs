@@ -454,10 +454,15 @@ namespace StellarFramework.Editor
 
             Button locateButton = new Button(() =>
             {
-                Object obj = AssetDatabase.LoadAssetAtPath<Object>("Assets/StellarFramework");
+                string prefix = StellarFrameworkPathUtility.GetFrameworkAssetPrefix();
+                Object obj = AssetDatabase.LoadAssetAtPath<Object>(prefix);
                 if (obj)
                 {
                     EditorGUIUtility.PingObject(obj);
+                }
+                else
+                {
+                    EditorUtility.RevealInFinder(StellarFrameworkPathUtility.GetFrameworkRootAbsolutePath());
                 }
             })
             {

@@ -4,7 +4,7 @@ StellarFramework 是面向 Unity 项目的商业化模块化 C# 框架。此仓�
 
 发布版本：**2.0.0**
 
-Dev 源码提交：[2099efc2ac917b53f2ac57ff9e5665c00ed6b1d8](https://github.com/StarrDream/StellarFramework.Dev/commit/2099efc2ac917b53f2ac57ff9e5665c00ed6b1d8)
+Dev 源码提交：[b12180e9b1d02a012049a75ca68d22b3eb17fca6](https://github.com/StarrDream/StellarFramework.Dev/commit/b12180e9b1d02a012049a75ca68d22b3eb17fca6)
 
 ## 快速接入（两种方式）
 
@@ -64,7 +64,7 @@ flowchart LR
     View -->|"只读查询"| Model
 ~~~
 
-源码位于 `Assets/StellarFramework/Runtime/Core/Architecture/StellarFramework.cs` 与 `StellarBootstrapBase.cs`。阅读 [快速开始](Assets/StellarFramework/FrameworkDoc/00-Overview/快速开始.md) 或 [MSV 架构说明](https://github.com/StarrDream/StellarFramework.Dev/blob/2099efc2ac917b53f2ac57ff9e5665c00ed6b1d8/Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md)。
+源码位于 `Assets/StellarFramework/Runtime/Core/Architecture/StellarFramework.cs` 与 `StellarBootstrapBase.cs`。阅读 [快速开始](Assets/StellarFramework/FrameworkDoc/00-Overview/快速开始.md) 或 [MSV 架构说明](https://github.com/StarrDream/StellarFramework.Dev/blob/b12180e9b1d02a012049a75ca68d22b3eb17fca6/Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md)。
 
 ## Kit 介绍
 

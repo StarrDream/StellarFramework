@@ -56,6 +56,12 @@ namespace StellarFramework
     {
         private static IConfigTextSource _default = new StreamingAssetsConfigTextSource();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            _default = new StreamingAssetsConfigTextSource();
+        }
+
         /// <summary>
         /// 当前默认文本来源。初始为 <see cref="StreamingAssetsConfigTextSource"/>。
         /// </summary>

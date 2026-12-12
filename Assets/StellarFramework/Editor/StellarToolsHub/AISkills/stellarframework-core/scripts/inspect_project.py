@@ -21,8 +21,42 @@ REQUIRED_SKILLS = (
     "stellarframework-ui",
     "stellarframework-resources-hotupdate",
     "stellarframework-gameplay-services",
+    "stellarframework-integration-and-security",
     "stellarframework-setup-and-diagnostics",
 )
+
+
+def find_framework_search_roots(root: Path) -> List[Path]:
+    roots: List[Path] = []
+    assets = root / "Assets"
+    if assets.is_dir():
+        roots.append(assets)
+    upm_local = root / "Packages" / "com.starrdream.stellarframework"
+    if upm_local.is_dir():
+        roots.append(upm_local)
+    pkg_cache = root / "Library" / "PackageCache"
+    if pkg_cache.is_dir():
+        for entry in sorted(pkg_cache.glob("com.starrdream.stellarframework*")):
+            if entry.is_dir():
+                roots.append(entry)
+    return roots
+
+
+def is_asmdef_active(data: dict, installed_upm: Dict[str, str]) -> bool:
+    constraints = [str(c).strip() for c in (data.get("defineConstraints") or []) if str(c).strip()]
+    if not constraints:
+        return True
+    vd_by_define: Dict[str, List[str]] = {}
+    for vd in (data.get("versionDefines") or []):
+        if isinstance(vd, dict) and vd.get("define") and vd.get("name"):
+            vd_by_define.setdefault(str(vd["define"]), []).append(str(vd["name"]))
+    for constraint in constraints:
+        if constraint.startswith("!"):
+            continue
+        pkgs = vd_by_define.get(constraint)
+        if pkgs and not any(pkg in installed_upm for pkg in pkgs):
+            return False
+    return True
 
 
 def read_json(path: Path) -> dict:
@@ -43,26 +77,25 @@ def read_unity_version(root: Path) -> str:
     return match.group(1) if match else "unknown"
 
 
-def discover_stellar_assemblies(root: Path) -> Dict[str, List[str]]:
+def discover_stellar_assemblies(root: Path, installed_upm: Dict[str, str]) -> Dict[str, List[str]]:
     runtime: List[str] = []
     editor: List[str] = []
     tests: List[str] = []
-    assets = root / "Assets"
-    if not assets.is_dir():
-        return {"runtime": runtime, "editor": editor, "tests": tests}
-
-    for asmdef in sorted(assets.rglob("*.asmdef")):
-        data = read_json(asmdef)
-        name = str(data.get("name", "")).strip()
-        if not name.startswith("StellarFramework"):
-            continue
-        platforms = data.get("includePlatforms") or []
-        if "Tests" in name or "TestAssemblies" in (data.get("optionalUnityReferences") or []):
-            tests.append(name)
-        elif "Editor" in platforms or name.endswith(".Editor"):
-            editor.append(name)
-        else:
-            runtime.append(name)
+    for search_root in find_framework_search_roots(root):
+        for asmdef in sorted(search_root.rglob("*.asmdef")):
+            data = read_json(asmdef)
+            name = str(data.get("name", "")).strip()
+            if not name.startswith("StellarFramework"):
+                continue
+            if not is_asmdef_active(data, installed_upm):
+                continue
+            platforms = data.get("includePlatforms") or []
+            if "Tests" in name or "TestAssemblies" in (data.get("optionalUnityReferences") or []):
+                tests.append(name)
+            elif "Editor" in platforms or name.endswith(".Editor"):
+                editor.append(name)
+            else:
+                runtime.append(name)
 
     return {
         "runtime": sorted(set(runtime)),
@@ -107,6 +140,7 @@ def infer_capabilities(runtime_assemblies: List[str]) -> Dict[str, bool]:
         "uiKit": "StellarFramework.UIKit" in asm_set,
         "uiAdaptationKit": "StellarFramework.UIAdaptationKit" in asm_set,
         "localizationKit": "StellarFramework.LocalizationKit.Core" in asm_set,
+        "localizationResKit": "StellarFramework.LocalizationKit.ResKit" in asm_set,
         "resKit": "StellarFramework.ResKit" in asm_set,
         "yooAsset": "StellarFramework.ResKit.YooAsset" in asm_set,
         "hybridClrCodeUpdate": "StellarFramework.ResKit.CodeUpdate.HybridCLR" in asm_set,
@@ -116,6 +150,7 @@ def infer_capabilities(runtime_assemblies: List[str]) -> Dict[str, bool]:
         "saveKit": "StellarFramework.SaveKit.Core" in asm_set,
         "settingsKit": "StellarFramework.SettingsKit" in asm_set,
         "configKit": "StellarFramework.ConfigKit.Core" in asm_set,
+        "configKitResKit": "StellarFramework.ConfigKit.ResKit" in asm_set,
         "logKit": "StellarFramework.LogKit" in asm_set,
         "eventKit": "StellarFramework.EventKit" in asm_set,
         "bindableKit": "StellarFramework.BindableKit" in asm_set,
@@ -128,21 +163,32 @@ def main() -> int:
     args = parser.parse_args()
 
     root = Path(args.project_root).resolve()
-    assemblies = discover_stellar_assemblies(root)
     upm = collect_installed_upm(root)
+    assemblies = discover_stellar_assemblies(root, upm)
     release_manifest = read_json(root / "RELEASE-MANIFEST.json")
     has_source_publisher = (
         root / "Assets/StellarFramework/Editor/StellarToolsHub/Modules/Packaging/StellarFrameworkPackagePublisher.cs"
     ).is_file()
+    is_upm_install = "com.starrdream.stellarframework" in upm and not (root / "Assets/StellarFramework").is_dir()
+
+    release_version = release_manifest.get("version")
+    if not release_version:
+        for sr in find_framework_search_roots(root):
+            pkg_json = read_json(sr / "package.json")
+            if pkg_json.get("name") == "com.starrdream.stellarframework" and pkg_json.get("version"):
+                release_version = str(pkg_json["version"])
+                break
 
     report = {
         "projectRoot": str(root),
         "unityVersion": read_unity_version(root),
-        "projectKind": "source-or-sample" if has_source_publisher else "consumer",
-        "releaseVersion": release_manifest.get("version", "unknown"),
+        "projectKind": "source-or-sample" if has_source_publisher else ("consumer-upm" if is_upm_install else "consumer"),
+        "releaseVersion": release_version or "unknown",
         "hasUnitySkills": "com.besty.unity-skills" in upm,
         "hasUniTask": "com.cysharp.unitask" in upm,
         "hasNewtonsoftJson": "com.unity.nuget.newtonsoft-json" in upm,
+        "hasYooAssetUpm": "com.tuyoogame.yooasset" in upm,
+        "hasHybridClrUpm": "com.code-philosophy.hybridclr" in upm,
         "capabilities": infer_capabilities(assemblies["runtime"]),
         "assemblies": assemblies,
         "aiSkills": check_ai_skills(root),

@@ -30,20 +30,44 @@ def should_skip(rel_posix: str) -> bool:
     ))
 
 
-def cmd_inspect(root: Path) -> int:
-    assets = root / "Assets"
-    asmdefs: List[str] = []
-    if assets.is_dir():
-        for p in assets.rglob("*.asmdef"):
+def _scan_active_asmdefs(root: Path) -> List[str]:
+    upm_ids = set()
+    for rel in ("Packages/manifest.json", "Packages/packages-lock.json"):
+        p = root / rel
+        if p.is_file():
             try:
-                name = str(json.loads(p.read_text(encoding="utf-8-sig")).get("name", ""))
-                if "HttpKit" in name:
-                    asmdefs.append(name)
+                upm_ids.update((json.loads(p.read_text(encoding="utf-8-sig")).get("dependencies") or {}).keys())
             except (OSError, json.JSONDecodeError):
                 pass
+    search_roots = [p for p in (root / "Assets", root / "Packages/com.starrdream.stellarframework") if p.is_dir()]
+    pc = root / "Library/PackageCache"
+    if pc.is_dir():
+        search_roots.extend(sorted(p for p in pc.glob("com.starrdream.stellarframework*") if p.is_dir()))
+    names: List[str] = []
+    for sr in search_roots:
+        for p in sr.rglob("*.asmdef"):
+            try:
+                data = json.loads(p.read_text(encoding="utf-8-sig"))
+                name = str(data.get("name", ""))
+                constraints = [str(c).strip() for c in (data.get("defineConstraints") or []) if str(c).strip()]
+                vd_map: Dict[str, List[str]] = {}
+                for vd in (data.get("versionDefines") or []):
+                    if isinstance(vd, dict) and vd.get("define") and vd.get("name"):
+                        vd_map.setdefault(str(vd["define"]), []).append(str(vd["name"]))
+                if any(not c.startswith("!") and vd_map.get(c) and not any(pkg in upm_ids for pkg in vd_map[c]) for c in constraints):
+                    continue
+                if "HttpKit" in name:
+                    names.append(name)
+            except (OSError, json.JSONDecodeError):
+                pass
+    return sorted(set(names))
+
+
+def cmd_inspect(root: Path) -> int:
+    asmdefs = _scan_active_asmdefs(root)
     print(json.dumps({
         "projectRoot": str(root),
-        "installedHttpKitAssemblies": sorted(set(asmdefs)),
+        "installedHttpKitAssemblies": asmdefs,
         "hasHttpKitCore": "StellarFramework.HttpKit" in asmdefs,
         "hasHttpKitUGUI": "StellarFramework.HttpKit.UGUI" in asmdefs,
     }, ensure_ascii=False, indent=2))
