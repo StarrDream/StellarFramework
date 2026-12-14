@@ -45,36 +45,45 @@ Clone this repository and open `StellarFramework → Export` to pick individual 
 
 ## Quick Look
 
-The framework uses a unidirectional **MSV (Model / Service / View)** flow: Views only read Models through read-only interfaces, while Services perform state mutations.
+The framework uses a unidirectional **MSV (Model / Service / View)** flow: Views only read Models through read-only interfaces, while Services perform state mutations. Models can use standard C# properties, collections, and events—`BindableKit` is completely optional when you want reactive binding.
 
 ```csharp
-// 1. Read-only contract & Model
+// 1. Read-only contract & Model (plain C# — BindableKit is optional)
 public interface IReadOnlyPlayerModel : IReadOnlyModel
 {
-    IReadOnlyBindableProperty<int> Gold { get; }
+    int Gold { get; }
+    event Action<int> GoldChanged;
 }
 
 public sealed class PlayerModel : AbstractModel, IReadOnlyPlayerModel
 {
-    public BindableProperty<int> Gold { get; } = new BindableProperty<int>(100);
-    IReadOnlyBindableProperty<int> IReadOnlyPlayerModel.Gold => Gold;
+    public int Gold { get; private set; } = 100;
+    public event Action<int> GoldChanged;
+
     protected override void OnInit() { }
+
+    public void SetGold(int value)
+    {
+        Gold = value;
+        GoldChanged?.Invoke(Gold);
+    }
 }
 
 // 2. Service handles mutations
 public sealed class ShopService : AbstractService
 {
     protected override void OnInit() { }
+
     public bool TrySpend(int cost)
     {
         var model = GetModel<PlayerModel>();
-        if (model.Gold.Value < cost) return false;
-        model.Gold.Value -= cost;
+        if (model.Gold < cost) return false;
+        model.SetGold(model.Gold - cost);
         return true;
     }
 }
 
-// 3. View / UIPanel binds read-only state (auto-unregistered on close)
+// 3. View / UIPanel subscribes read-only (auto-unregistered on close)
 public sealed class ShopPanel : StellarUIPanel
 {
     public override IReadOnlyArchitecture Architecture => GameApp.Interface;
@@ -82,7 +91,11 @@ public sealed class ShopPanel : StellarUIPanel
     public override void OnBind()
     {
         var player = this.GetReadOnlyModel<IReadOnlyPlayerModel>();
-        RegisterCleanup(player.Gold.RegisterWithInitValue(v => goldText.text = v.ToString()));
+        void OnGoldChanged(int v) => goldText.text = v.ToString();
+
+        OnGoldChanged(player.Gold);
+        player.GoldChanged += OnGoldChanged;
+        RegisterCleanup(() => player.GoldChanged -= OnGoldChanged);
     }
 }
 ```
@@ -119,7 +132,7 @@ The package includes `AGENTS.md`, 6 domain Skills, and 11 stdlib-only Python 3 s
 
 ## Related Repositories
 
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and test suites (source commit: [75ccab8524977a263c246c3a3257efc66e584be0](https://github.com/StarrDream/StellarFramework.Dev/commit/75ccab8524977a263c246c3a3257efc66e584be0))
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and test suites (source commit: [d643cbc2c298b7375434337518dea503df593f51](https://github.com/StarrDream/StellarFramework.Dev/commit/d643cbc2c298b7375434337518dea503df593f51))
 - [StellarFramework.Extensions](https://github.com/StarrDream/StellarFramework.Extensions): Algorithms, World, and Flow extension Kits
 - Inspiration: [QFramework](https://github.com/liangxiegame/QFramework)
 

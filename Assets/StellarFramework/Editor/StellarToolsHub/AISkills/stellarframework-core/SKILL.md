@@ -25,7 +25,8 @@ StellarFramework uses **MSV (Model - Service - View)** managed by `Architecture<
 - **Model (`AbstractModel` + `IReadOnlyModel`)**:
   - Holds pure application state. Never reference Unity UI, scene objects, or presentation logic inside Models.
   - Expose state to Views strictly through a dedicated `IReadOnly*Model : IReadOnlyModel` interface.
-  - Use read-only bindable interfaces on that contract: `IReadOnlyBindableProperty<T>`, `IReadOnlyBindableList<T>`, and `IReadOnlyBindableDictionary<K, V>`. Never expose mutable `BindableProperty<T>`, `List<T>`, or `Dictionary<K, V>` on `IReadOnly*Model`.
+  - **`BindableKit` is optional, NOT mandatory**: Models may freely use plain C# read-only properties (`int`, `string`, structs), `IReadOnlyList<T>`, `IReadOnlyDictionary<K, V>`, standard C# `event Action<...>`, or `EventKit` (`GlobalTypeEvent`).
+  - If you choose to use `BindableKit` for reactive binding, expose only its read-only contracts (`IReadOnlyBindableProperty<T>`, `IReadOnlyBindableList<T>`, `IReadOnlyBindableDictionary<K, V>`). Never expose mutable `BindableProperty<T>`, `List<T>`, or `Dictionary<K, V>` on `IReadOnly*Model`.
 - **Service (`AbstractService`)**:
   - Owns all use-case logic, rule validation, and writes to Models via `GetModel<T>()`.
   - Override `public override void Init()` / `Deinit()` for lifecycle hooks.
