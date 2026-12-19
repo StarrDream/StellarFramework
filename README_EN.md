@@ -13,20 +13,14 @@
 <p align="center">
   <a href="README.md">简体中文</a> · <strong>English</strong>
   &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="#installation">Install</a> · <a href="#quick-look">Quick Look</a> · <a href="#modules">Modules</a> · <a href="#toolshub--stellar-mcp">ToolsHub &amp; MCP</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="Assets/StellarFramework/FrameworkDoc/README.md">Docs</a>
+  <a href="#installation">Install</a> · <a href="#quick-look">Quick Look</a> · <a href="#modules">Modules</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="Assets/StellarFramework/FrameworkDoc/README.md">Docs</a>
 </p>
 
 ---
 
-A modular C# game framework for **Unity 2022.3 LTS+**. It provides a lightweight **MSV architecture**, `.asmdef`-isolated Kits (UI, resources, hot-update, networking, saves, configs, audio, pooling, localization, screen adaptation), and a modern **ToolsHub Editor workbench** with a built-in **StellarFramework MCP server** and **in-editor UPM update checker**.
+A modular C# game framework for **Unity 2022.3 LTS+**, built around unidirectional **MSV** boundaries and `.asmdef`-isolated Kits with swappable backends.
 
-## Highlights
-
-- **One-Line UPM Install**: Automatically installs core `UniTask` on blank projects while optional adapters (`YooAsset`, `HybridCLR`, `Addressables`, `TMP`) stay safely gated via `versionDefines + defineConstraints` (zero compile errors). Ships an importable/removable `Tank Arena` UPM sample.
-- **Clear MSV Boundaries**: Views only consume read-only `IReadOnlyModel` contracts and Services own all state mutations. Models work with plain C# properties/events—`BindableKit` is completely optional.
-- **Modular & Swappable**: Every Kit lives in its own `.asmdef`; resource loaders (Resources / AssetBundle / Addressables / YooAsset), config text sources, save storage backends, and audio loaders are interface-driven.
-- **Production Details Built In**: SafeArea / cutout / hardware rounded-corner adaptation (including Android 12+ native probe), multi-account HTTP session isolation, atomic config hot-reload, checksummed save backup/recovery, WebGL support, and Disable-Domain-Reload safety.
-- **Modern ToolsHub, Dedicated MCP & Auto-Update**: Instant **Chinese / English** UI switching across ToolsHub, a zero-dependency local **Streamable HTTP MCP server** with one-click client config copy, built-in **GitHub Releases update checker** (auto-check, one-click UPM update, ignore version), and optional AI Skills.
+Includes `StellarFramework → Tools Hub` (`Ctrl+Shift+T`) with docs, project scaffolding, optional package setup, in-editor update checks, plus a built-in local MCP server and optional AI Skills.
 
 ## Installation
 
@@ -126,7 +120,7 @@ public sealed class ShopPanel : StellarUIPanel
 }
 ```
 
-Use `StellarFramework → Tools Hub → New Project Setup` to scaffold a starter project, or browse the [FrameworkDoc Index](Assets/StellarFramework/FrameworkDoc/README.md).
+Use `StellarFramework → Tools Hub → Quick Start` (built-in New Project Setup tab) to scaffold a starter project, or browse the [FrameworkDoc Index](Assets/StellarFramework/FrameworkDoc/README.md).
 
 ## Modules
 
@@ -147,15 +141,6 @@ Use `StellarFramework → Tools Hub → New Project Setup` to scaffold a starter
 | | `LogKit` | Level/channel logging & `RollingFileLogSink` | [Docs](Assets/StellarFramework/FrameworkDoc/02-Kits/LogKit/LogKit-PerformanceKit-说明文档-Guide.md) |
 | | `EventKit` / `BindableKit` / `ActionKit` / `FSMKit` / `TimeKit` / `SingletonKit` | Typed events, optional bindables, action chains, FSM, timers & singletons | [Docs](Assets/StellarFramework/FrameworkDoc/README.md) |
 
-## ToolsHub & Stellar MCP
-
-Open `StellarFramework → Tools Hub` (`Ctrl+Shift+T`):
-
-- **Modern Workbench & Custom Ordering**: Adapts to Unity Dark/Light skins with instant **中文 / EN** language switching across the ToolsHub shell and all built-in / Kit modules, plus frequency-based default sorting and persistent user-customizable group/module ordering.
-- **Dedicated StellarFramework MCP Server**: Zero-dependency local Streamable HTTP MCP server (auto-probing ports `10010–10019` + `/health`). Unified with AI Skills in the **`AI & MCP Hub`** tab with one-click copy configs (Antigravity, Cursor, Claude Code, Codex), Read-Only (`RO / RW`) mode, and 23 tools covering both **Editor Kit workflows** (project/MSV scaffolding, `UIKitCodeGen`, `SingletonRegister`, `AssetsMap`, UPM install, MSV audit) and **Play Mode Runtime Kits** (`UIKit`, `AudioKit`, `TimeKit`, `SaveKit`, `SettingsKit` live snapshot & control).
-- **Auto-Check & UPM Self-Update**: Automatically checks GitHub Releases on startup (24h cooldown) and displays a compact banner when a new version is published—supporting one-click UPM updates, manual checks, and ignoring a specific release.
-- **Optional AI Skills**: Bundles `AGENTS.md`, 6 domain Skills, and 11 stdlib-only Python 3 inspection/audit scripts deployable to `.agents/skills/` from `Tools Hub → AI Skills Assistant`.
-
 ## Requirements
 
 - Unity 2022.3 LTS or newer (verified on `2022.3.62f3c1`)
@@ -164,7 +149,7 @@ Open `StellarFramework → Tools Hub` (`Ctrl+Shift+T`):
 ## Community & Related Repositories
 
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md)
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and full test suites (source commit: [38e44a5a78182d0fa2ded5a720170a367a69023c](https://github.com/StarrDream/StellarFramework.Dev/commit/38e44a5a78182d0fa2ded5a720170a367a69023c))
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and full test suites (source commit: [687eb002d537a9094334509a9e868d1f5086e178](https://github.com/StarrDream/StellarFramework.Dev/commit/687eb002d537a9094334509a9e868d1f5086e178))
 - Inspiration: [QFramework](https://github.com/liangxiegame/QFramework)
 
 ## License

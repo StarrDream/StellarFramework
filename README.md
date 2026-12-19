@@ -13,20 +13,14 @@
 <p align="center">
   <strong>简体中文</strong> · <a href="README_EN.md">English</a>
   &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="#安装">安装</a> · <a href="#快速预览">架构预览</a> · <a href="#包含模块">模块列表</a> · <a href="#toolshub-与-stellar-mcp">ToolsHub &amp; MCP</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="Assets/StellarFramework/FrameworkDoc/README.md">文档索引</a>
+  <a href="#安装">安装</a> · <a href="#快速预览">架构预览</a> · <a href="#包含模块">模块列表</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="Assets/StellarFramework/FrameworkDoc/README.md">文档索引</a>
 </p>
 
 ---
 
-基于 **Unity 2022.3 LTS+** 的模块化 C# 游戏框架。内置 **MSV 单向分层架构**、独立 `.asmdef` 拆分的常用基础 Kit（UI、资源、热更、网络、存档、配置、音频、对象池、本地化、屏幕适配）与 **ToolsHub 编辑器工作台（含专属 MCP 服务与框架内自动更新）**，各模块均可按需启用或替换底层后端。
+基于 **Unity 2022.3 LTS+** 的模块化 C# 游戏框架，采用 **MSV** 单向分层架构与独立 `.asmdef` 拆分的常用基础 Kit，各模块按需启用且后端可替换。
 
-## 核心特点
-
-- **一行 UPM 开箱即用**：自动补齐核心依赖 `UniTask`，可选扩展（`YooAsset` / `HybridCLR` / `Addressables` / `TMP`）通过 `versionDefines + defineConstraints` 默认门控零报错；内置 UPM 原生 `Tank Arena` 示例，随时一键导入或删除。
-- **严格的 MSV 只读边界**：`View` / `StellarUIPanel` 只能通过只读契约读取和订阅 `Model`，所有状态修改收口到 `Service`；支持原生 C# 属性与事件，`BindableKit` 完全按需可选。
-- **模块化、接口解耦**：每个 Kit 独立 `.asmdef`，资源后端（Resources / AssetBundle / Addressables / YooAsset）、配置数据源、存档存储与音频加载均可平滑替换。
-- **覆盖实战细节**：自带安全区 / 挖孔 / 圆角屏适配（含 Android 12+ 探测）、多账号 HTTP 会话隔离与 401 刷新防串号、配置表原子热重载、存档校验与备份恢复、WebGL 兼容与关闭 Domain Reload 静态重置。
-- **现代 ToolsHub、专属 MCP 与自动更新**：支持中/英文一键切换、内置框架专属本地 MCP 服务（Streamable HTTP，一键复制接入配置）、内置 GitHub Releases 自动检查更新 / UPM 一键升级 / 忽略指定版本，以及可选 AI Skills 生态。
+随包附带 `StellarFramework → Tools Hub`（`Ctrl+Shift+T`），集成文档、新项目向导、依赖管理、自动检查更新，以及内置本地 MCP 服务与可选 AI Skills。
 
 ## 安装
 
@@ -126,7 +120,7 @@ public sealed class ShopPanel : StellarUIPanel
 }
 ```
 
-新建项目可直接在菜单打开 `StellarFramework → Tools Hub → 新项目向导` 生成启动脚本与示例，完整说明见 [快速开始](Assets/StellarFramework/FrameworkDoc/00-Overview/快速开始.md) 和 [文档索引](Assets/StellarFramework/FrameworkDoc/README.md)。
+新建项目可直接在菜单打开 `StellarFramework → Tools Hub → Quick Start`（内置新项目向导）生成启动脚本与示例，完整说明见 [快速开始](Assets/StellarFramework/FrameworkDoc/00-Overview/快速开始.md) 和 [文档索引](Assets/StellarFramework/FrameworkDoc/README.md)。
 
 ## 包含模块
 
@@ -147,15 +141,6 @@ public sealed class ShopPanel : StellarUIPanel
 | | `LogKit` | 分级频道日志与滚动文件输出（`RollingFileLogSink`） | [文档](Assets/StellarFramework/FrameworkDoc/02-Kits/LogKit/LogKit-PerformanceKit-说明文档-Guide.md) |
 | | `EventKit` / `BindableKit` / `ActionKit` / `FSMKit` / `TimeKit` / `SingletonKit` | 强类型事件、可选数据绑定、动作链、状态机、计时器、单例管理 | [文档索引](Assets/StellarFramework/FrameworkDoc/README.md) |
 
-## ToolsHub 与 Stellar MCP
-
-打开 `StellarFramework → Tools Hub`（快捷键 `Ctrl+Shift+T`）：
-
-- **现代化工作台与自定义排序**：支持 Unity 亮/暗主题自适应、底栏/设置抽屉一键切换 **简体中文 / English**；侧边栏内置常用优先级排序，并支持点击「排序」自定义分组与模块顺序且本地持久记忆。
-- **StellarFramework 专属 MCP 服务**：零外部依赖的本地 Streamable HTTP MCP 服务（默认从 `10010` 起递增探测至 `10019`，含 `/health` 健康检查）。已与 AI Skills 合并为 **`AI & MCP 助手`** 统一页面，支持一键启停、复制地址与客户端配置（Antigravity / Cursor / Claude Code / Codex）、只读安全模式（`RO / RW`），并覆盖 **Editor Kit（脚手架、UIKitCodeGen、Singleton/AssetsMap 生成、UPM 安装、MSV 审计）** 与 **Play Mode Runtime Kit（UIKit / AudioKit / TimeKit / SaveKit / SettingsKit 实时快照与调试）** 共 23 项工具。
-- **自动检查与一键更新**：自动对比 GitHub Releases 最新版本；检测到更新后可在顶栏直接 **一键通过 UPM 更新**、**查看 Release** 或 **忽略此版本**（并在设置抽屉随时手动检查或重置忽略记录）。
-- **可选 AI Skills 生态**：随包附带 `AGENTS.md`、6 份领域 Skill 与 11 个 Python 3 静态检查/脚手架脚本，可在 `Tools Hub → AI Skills 助手` 一键同步至工程根目录 `.agents/skills/`。
-
 ## 环境要求
 
 - Unity 2022.3 LTS 及以上（在 `2022.3.62f3c1` 上验证）
@@ -164,7 +149,7 @@ public sealed class ShopPanel : StellarUIPanel
 ## 相关链接与社区
 
 - [更新日志 (CHANGELOG)](CHANGELOG.md) · [贡献指南 (CONTRIBUTING)](CONTRIBUTING.md) · [安全策略 (SECURITY)](SECURITY.md)
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev)：开发源码仓与完整测试套件（当前发布提交：[38e44a5a78182d0fa2ded5a720170a367a69023c](https://github.com/StarrDream/StellarFramework.Dev/commit/38e44a5a78182d0fa2ded5a720170a367a69023c)）
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev)：开发源码仓与完整测试套件（当前发布提交：[687eb002d537a9094334509a9e868d1f5086e178](https://github.com/StarrDream/StellarFramework.Dev/commit/687eb002d537a9094334509a9e868d1f5086e178)）
 - 致谢与参考：[QFramework](https://github.com/liangxiegame/QFramework)
 
 ## License
