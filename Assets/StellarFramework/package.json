@@ -1,6 +1,6 @@
 {
   "name": "com.starrdream.stellarframework",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "displayName": "StellarFramework",
   "description": "Out-of-the-box modular C# framework for Unity with MSV architecture, standalone Kits (UIKit, ResKit, UIAdaptationKit, LocalizationKit, AudioKit, PoolKit, SaveKit, SettingsKit, ConfigKit, HttpKit), ToolsHub, and optional AI Skills.",
   "unity": "2022.3",

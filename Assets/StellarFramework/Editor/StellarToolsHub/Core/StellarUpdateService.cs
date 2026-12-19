@@ -39,7 +39,7 @@ namespace StellarFramework.Editor
         public const string LatestReleaseApiUrl = "https://api.github.com/repos/StarrDream/StellarFramework/releases/latest";
         public const string ReleasesPageUrl = "https://github.com/StarrDream/StellarFramework/releases";
         public const string UpmGitBaseUrl = "https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework";
-        public const string FallbackVersion = "2.1.0";
+        public const string FallbackVersion = "2.1.1";
 
         private const string PrefAutoCheck = "StellarFramework.Update.AutoCheck";
         private const string PrefIgnoredVersion = "StellarFramework.Update.IgnoredVersion";

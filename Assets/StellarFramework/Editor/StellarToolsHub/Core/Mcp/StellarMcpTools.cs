@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using StellarFramework.Editor.Modules;
@@ -283,6 +284,66 @@ namespace StellarFramework.Editor
                 },
                 new StellarMcpToolDescriptor
                 {
+                    Name = "scaffold_project_bootstrap",
+                    Description = "Generate StellarFramework 2.0 golden-path project bootstrap scripts (App Architecture, StellarBootstrapBase, optional HomePanel) using ProjectSetupScaffolder.",
+                    Group = StellarMcpToolGroup.Actions,
+                    IsWriteOperation = true,
+                    InputSchema = ObjectSchema(new Dictionary<string, object>
+                    {
+                        { "projectName", Prop("string", "PascalCase project identifier, e.g. 'MyGame'.") },
+                        { "rootNamespace", Prop("string", "C# root namespace, e.g. 'Game.Bootstrap'.") },
+                        { "outputFolder", Prop("string", "Target folder under Assets/, e.g. 'Assets/_Project/Scripts/Bootstrap'.") },
+                        { "includeHomePanel", Prop("boolean", "Generate a sample StellarUIPanel. Default: true.") },
+                        { "useHotUpdateTemplate", Prop("boolean", "Include YooAsset/HybridCLR hook comments. Default: false.") },
+                        { "overwriteExisting", Prop("boolean", "Overwrite existing files. Default: false.") }
+                    }, "projectName", "rootNamespace", "outputFolder"),
+                    Handler = HandleScaffoldProjectBootstrap
+                },
+                new StellarMcpToolDescriptor
+                {
+                    Name = "generate_uikit_binding",
+                    Description = "Invoke UIKitCodeGen.GenerateAndBind on a UI Prefab under Assets/ to generate/update UIPanel binding scripts.",
+                    Group = StellarMcpToolGroup.Actions,
+                    IsWriteOperation = true,
+                    InputSchema = ObjectSchema(new Dictionary<string, object>
+                    {
+                        { "prefabAssetPath", Prop("string", "Prefab asset path under Assets/, e.g. 'Assets/Prefabs/UI/MainPanel.prefab'.") },
+                        { "scriptOutputDir", Prop("string", "Optional custom output directory under Assets/.") }
+                    }, "prefabAssetPath"),
+                    Handler = HandleGenerateUIKitBinding
+                },
+                new StellarMcpToolDescriptor
+                {
+                    Name = "generate_singleton_registry",
+                    Description = "Invoke SingletonKit's SingletonGenerator.Generate() to refresh the static singleton registration table.",
+                    Group = StellarMcpToolGroup.Actions,
+                    IsWriteOperation = true,
+                    InputSchema = EmptySchema(),
+                    Handler = HandleGenerateSingletonRegistry
+                },
+                new StellarMcpToolDescriptor
+                {
+                    Name = "generate_asset_map",
+                    Description = "Invoke ResKit's AssetsMapGenerator.GenerateAndLog() to regenerate strongly-typed AssetsMap constants.",
+                    Group = StellarMcpToolGroup.Actions,
+                    IsWriteOperation = true,
+                    InputSchema = EmptySchema(),
+                    Handler = HandleGenerateAssetMap
+                },
+                new StellarMcpToolDescriptor
+                {
+                    Name = "install_optional_upm_package",
+                    Description = "Install a managed StellarFramework UPM dependency via Unity Package Manager (unitask, yooasset, hybridclr, or addressables).",
+                    Group = StellarMcpToolGroup.Actions,
+                    IsWriteOperation = true,
+                    InputSchema = ObjectSchema(new Dictionary<string, object>
+                    {
+                        { "package", Prop("string", "Package key or id: 'unitask', 'yooasset', 'hybridclr', or 'addressables'.") }
+                    }, "package"),
+                    Handler = HandleInstallOptionalUpm
+                },
+                new StellarMcpToolDescriptor
+                {
                     Name = "open_toolshub_module",
                     Description = "Open StellarFramework ToolsHub and select a module by title or C# type name.",
                     Group = StellarMcpToolGroup.Actions,
@@ -305,6 +366,41 @@ namespace StellarFramework.Editor
                         AssetDatabase.Refresh();
                         return new Dictionary<string, object> { { "refreshed", true } };
                     }
+                },
+                new StellarMcpToolDescriptor
+                {
+                    Name = "set_play_mode",
+                    Description = "Control Unity Editor Play Mode (play, stop, pause, unpause, step) for runtime Kit testing.",
+                    Group = StellarMcpToolGroup.Runtime,
+                    IsWriteOperation = true,
+                    InputSchema = ObjectSchema(new Dictionary<string, object>
+                    {
+                        { "action", Prop("string", "One of: play, stop, pause, unpause, step.") }
+                    }, "action"),
+                    Handler = HandleSetPlayMode
+                },
+                new StellarMcpToolDescriptor
+                {
+                    Name = "inspect_runtime_kits",
+                    Description = "Inspect live Play Mode runtime status of installed StellarFramework Kits (UIKit active/cached panels, AudioKit volumes/mute, TimeKit tick/scale/timers, SaveKit & SettingsKit init state).",
+                    Group = StellarMcpToolGroup.Runtime,
+                    IsWriteOperation = false,
+                    InputSchema = EmptySchema(),
+                    Handler = HandleInspectRuntimeKits
+                },
+                new StellarMcpToolDescriptor
+                {
+                    Name = "invoke_runtime_kit",
+                    Description = "Invoke a safe runtime Kit control action during Play Mode (uikit.close_all, uikit.clear_stack, uikit.log_snapshot, audio.set_music_on, audio.set_sound_on, audio.set_music_volume, audio.set_sound_volume, audio.stop_music, audio.stop_all_sounds, time.set_scale, time.pause, time.resume, reskit.unload_unused).",
+                    Group = StellarMcpToolGroup.Runtime,
+                    IsWriteOperation = true,
+                    InputSchema = ObjectSchema(new Dictionary<string, object>
+                    {
+                        { "command", Prop("string", "Runtime command name, e.g. 'time.set_scale', 'audio.set_music_on', 'uikit.close_all'.") },
+                        { "boolValue", Prop("boolean", "Boolean parameter for toggle commands (e.g. audio.set_music_on).") },
+                        { "numberValue", Prop("number", "Numeric parameter for volume or time scale commands.") }
+                    }, "command"),
+                    Handler = HandleInvokeRuntimeKit
                 }
             };
         }
@@ -755,6 +851,402 @@ namespace StellarFramework.Editor
             }
 
             return ErrorResult($"ToolsHub module not found: {query}");
+        }
+
+        private static object HandleScaffoldProjectBootstrap(Dictionary<string, object> args)
+        {
+            var options = new ProjectSetupOptions
+            {
+                ProjectName = GetArgString(args, "projectName", string.Empty).Trim(),
+                RootNamespace = GetArgString(args, "rootNamespace", string.Empty).Trim(),
+                OutputFolder = GetArgString(args, "outputFolder", string.Empty).Trim(),
+                IncludeHomePanel = GetArgBool(args, "includeHomePanel", true),
+                UseHotUpdateTemplate = GetArgBool(args, "useHotUpdateTemplate", false),
+                OverwriteExisting = GetArgBool(args, "overwriteExisting", false)
+            };
+
+            ProjectSetupResult res = ProjectSetupScaffolder.WriteToProject(options, refreshAssetDatabase: true);
+            if (!res.Success)
+            {
+                return ErrorResult(res.ErrorMessage);
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "success", true },
+                { "createdFiles", res.CreatedFiles },
+                { "skippedFiles", res.SkippedFiles }
+            };
+        }
+
+        private static object HandleGenerateUIKitBinding(Dictionary<string, object> args)
+        {
+            string prefabPath = GetArgString(args, "prefabAssetPath", string.Empty).Trim().Replace('\\', '/');
+            string scriptDir = GetArgString(args, "scriptOutputDir", string.Empty).Trim().Replace('\\', '/');
+            if (string.IsNullOrWhiteSpace(prefabPath))
+            {
+                return ErrorResult("Parameter 'prefabAssetPath' is required.");
+            }
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null)
+            {
+                return ErrorResult($"Prefab not found at '{prefabPath}'.");
+            }
+
+            Type codeGenType = FindLoadedType("StellarFramework.Editor.UIKitCodeGen");
+            if (codeGenType == null)
+            {
+                return ErrorResult("UIKit Editor assembly is not installed or loaded in this project.");
+            }
+
+            MethodInfo method = codeGenType.GetMethod("GenerateAndBind", BindingFlags.Public | BindingFlags.Static);
+            if (method == null)
+            {
+                return ErrorResult("UIKitCodeGen.GenerateAndBind method not found.");
+            }
+
+            method.Invoke(null, new object[] { prefab, string.IsNullOrWhiteSpace(scriptDir) ? null : scriptDir });
+            return new Dictionary<string, object>
+            {
+                { "success", true },
+                { "prefab", prefabPath }
+            };
+        }
+
+        private static object HandleGenerateSingletonRegistry(Dictionary<string, object> _)
+        {
+            Type genType = FindLoadedType("StellarFramework.Editor.SingletonGenerator") ??
+                           FindLoadedType("StellarFramework.SingletonGenerator");
+            if (genType == null)
+            {
+                return ErrorResult("SingletonKit Editor generator is not installed or loaded in this project.");
+            }
+
+            MethodInfo method = genType.GetMethod("Generate", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+            if (method == null)
+            {
+                return ErrorResult("SingletonGenerator.Generate() method not found.");
+            }
+
+            method.Invoke(null, null);
+            return new Dictionary<string, object> { { "success", true }, { "generator", genType.FullName } };
+        }
+
+        private static object HandleGenerateAssetMap(Dictionary<string, object> _)
+        {
+            Type genType = FindLoadedType("StellarFramework.Editor.AssetsMapGenerator");
+            if (genType == null)
+            {
+                return ErrorResult("ResKit AssetsMapGenerator is not installed or loaded in this project.");
+            }
+
+            MethodInfo method = genType.GetMethod("GenerateAndLog", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+            if (method == null)
+            {
+                return ErrorResult("AssetsMapGenerator.GenerateAndLog() method not found.");
+            }
+
+            method.Invoke(null, null);
+            return new Dictionary<string, object> { { "success", true }, { "generator", genType.FullName } };
+        }
+
+        private static object HandleInstallOptionalUpm(Dictionary<string, object> args)
+        {
+            string query = GetArgString(args, "package", string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return ErrorResult("Parameter 'package' is required (unitask, yooasset, hybridclr, addressables).");
+            }
+
+            UpmDependencyBootstrap.OptionalUpmPackageSpec? found = null;
+            for (int i = 0; i < UpmDependencyBootstrap.ManagedPackages.Length; i++)
+            {
+                UpmDependencyBootstrap.OptionalUpmPackageSpec spec = UpmDependencyBootstrap.ManagedPackages[i];
+                if (string.Equals(spec.PackageId, query, StringComparison.OrdinalIgnoreCase) ||
+                    spec.PackageId.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    spec.DisplayName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    found = spec;
+                    break;
+                }
+            }
+
+            if (!found.HasValue)
+            {
+                return ErrorResult($"Unknown managed UPM package '{query}'. Supported: unitask, yooasset, hybridclr, addressables.");
+            }
+
+            if (UpmDependencyBootstrap.IsPackageInstalled(found.Value.PackageId))
+            {
+                return new Dictionary<string, object>
+                {
+                    { "success", true },
+                    { "alreadyInstalled", true },
+                    { "packageId", found.Value.PackageId }
+                };
+            }
+
+            bool started = UpmDependencyBootstrap.InstallPackage(found.Value.DisplayName, found.Value.InstallSpec);
+            return new Dictionary<string, object>
+            {
+                { "started", started },
+                { "packageId", found.Value.PackageId },
+                { "installSpec", found.Value.InstallSpec }
+            };
+        }
+
+        private static object HandleSetPlayMode(Dictionary<string, object> args)
+        {
+            string action = GetArgString(args, "action", string.Empty).Trim().ToLowerInvariant();
+            switch (action)
+            {
+                case "play":
+                    EditorApplication.isPlaying = true;
+                    break;
+                case "stop":
+                    EditorApplication.isPlaying = false;
+                    break;
+                case "pause":
+                    EditorApplication.isPaused = true;
+                    break;
+                case "unpause":
+                    EditorApplication.isPaused = false;
+                    break;
+                case "step":
+                    EditorApplication.Step();
+                    break;
+                default:
+                    return ErrorResult("Invalid action. Use: play, stop, pause, unpause, or step.");
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "success", true },
+                { "action", action },
+                { "isPlaying", EditorApplication.isPlaying },
+                { "isPaused", EditorApplication.isPaused }
+            };
+        }
+
+        private static object HandleInspectRuntimeKits(Dictionary<string, object> _)
+        {
+            var result = new Dictionary<string, object>
+            {
+                { "isPlaying", EditorApplication.isPlaying },
+                { "isPaused", EditorApplication.isPaused }
+            };
+
+            // UIKit (SingletonFactory initializes on Play Mode startup)
+            Type uikitType = FindLoadedType("StellarFramework.UI.UIKit");
+            if (uikitType != null)
+            {
+                if (!EditorApplication.isPlaying)
+                {
+                    result["uiKit"] = new Dictionary<string, object> { { "installed", true }, { "status", "requires_play_mode" } };
+                }
+                else
+                {
+                    try
+                    {
+                        MethodInfo snapMethod = uikitType.GetMethod("TakeSnapshot", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+                        object snap = snapMethod?.Invoke(null, null);
+                        if (snap != null)
+                        {
+                            Type st = snap.GetType();
+                            result["uiKit"] = new Dictionary<string, object>
+                            {
+                                { "isInitialized", ReadMember(st, snap, "IsInitialized") },
+                                { "isInputBlocked", ReadMember(st, snap, "IsInputBlocked") },
+                                { "loadStrategy", ReadMember(st, snap, "LoadStrategyName") },
+                                { "activePanels", ReadMember(st, snap, "ActivePanels") },
+                                { "cachedPanels", ReadMember(st, snap, "CachedPanels") },
+                                { "loadingPanels", ReadMember(st, snap, "LoadingPanels") },
+                                { "activeMultiInstancePanels", ReadMember(st, snap, "ActiveMultiInstancePanels") }
+                            };
+                        }
+                    }
+                    catch (Exception ex) { result["uiKitError"] = ex.GetBaseException().Message; }
+                }
+            }
+
+            // AudioKit
+            Type audioType = FindLoadedType("StellarFramework.Audio.AudioKit");
+            if (audioType != null)
+            {
+                try
+                {
+                    result["audioKit"] = new Dictionary<string, object>
+                    {
+                        { "musicOn", ReadStaticProperty(audioType, "MusicOn") },
+                        { "soundOn", ReadStaticProperty(audioType, "SoundOn") },
+                        { "musicVolume", ReadStaticProperty(audioType, "MusicVolume") },
+                        { "soundVolume", ReadStaticProperty(audioType, "SoundVolume") }
+                    };
+                }
+                catch (Exception ex) { result["audioKitError"] = ex.GetBaseException().Message; }
+            }
+
+            // TimeKit
+            Type timeType = FindLoadedType("StellarFramework.TimeKit") ?? FindLoadedType("StellarFramework.Time.TimeKit");
+            if (timeType != null)
+            {
+                try
+                {
+                    result["timeKit"] = new Dictionary<string, object>
+                    {
+                        { "tick", ReadStaticProperty(timeType, "Tick") },
+                        { "timeScale", ReadStaticProperty(timeType, "TimeScale") },
+                        { "isPaused", ReadStaticProperty(timeType, "IsPaused") },
+                        { "activeTimerCount", ReadStaticProperty(timeType, "ActiveTimerCount") }
+                    };
+                }
+                catch (Exception ex) { result["timeKitError"] = ex.GetBaseException().Message; }
+            }
+
+            // SaveKit & SettingsKit
+            Type saveType = FindLoadedType("StellarFramework.Save.SaveKit") ?? FindLoadedType("StellarFramework.SaveKit");
+            if (saveType != null)
+            {
+                try
+                {
+                    result["saveKit"] = new Dictionary<string, object>
+                    {
+                        { "installed", true },
+                        { "isInitialized", ReadStaticProperty(saveType, "IsInitialized") }
+                    };
+                }
+                catch (Exception ex) { result["saveKitError"] = ex.GetBaseException().Message; }
+            }
+
+            Type settingsType = FindLoadedType("StellarFramework.Settings.SettingsKit");
+            if (settingsType != null)
+            {
+                if (!EditorApplication.isPlaying)
+                {
+                    result["settingsKit"] = new Dictionary<string, object> { { "installed", true }, { "status", "requires_play_mode" } };
+                }
+                else
+                {
+                    try
+                    {
+                        result["settingsKit"] = new Dictionary<string, object>
+                        {
+                            { "installed", true },
+                            { "isInitialized", ReadStaticProperty(settingsType, "IsInitialized") }
+                        };
+                    }
+                    catch (Exception ex) { result["settingsKitError"] = ex.GetBaseException().Message; }
+                }
+            }
+
+            return result;
+        }
+
+        private static object HandleInvokeRuntimeKit(Dictionary<string, object> args)
+        {
+            if (!EditorApplication.isPlaying)
+            {
+                return ErrorResult("Runtime Kit commands require Unity Editor Play Mode. Call set_play_mode(action='play') first.");
+            }
+
+            string cmd = GetArgString(args, "command", string.Empty).Trim().ToLowerInvariant();
+            bool boolVal = GetArgBool(args, "boolValue", true);
+            double numVal = GetArgDouble(args, "numberValue", 1.0);
+
+            switch (cmd)
+            {
+                case "uikit.close_all":
+                    return InvokeStaticAction("StellarFramework.UI.UIKit", "CloseAllPanels");
+                case "uikit.clear_stack":
+                    return InvokeStaticAction("StellarFramework.UI.UIKit", "ClearStack");
+                case "uikit.log_snapshot":
+                    return InvokeStaticAction("StellarFramework.UI.UIKit", "LogSnapshot");
+                case "audio.set_music_on":
+                    return SetStaticProperty("StellarFramework.Audio.AudioKit", "MusicOn", boolVal);
+                case "audio.set_sound_on":
+                    return SetStaticProperty("StellarFramework.Audio.AudioKit", "SoundOn", boolVal);
+                case "audio.set_music_volume":
+                    return SetStaticProperty("StellarFramework.Audio.AudioKit", "MusicVolume", Mathf.Clamp01((float)numVal));
+                case "audio.set_sound_volume":
+                    return SetStaticProperty("StellarFramework.Audio.AudioKit", "SoundVolume", Mathf.Clamp01((float)numVal));
+                case "audio.stop_music":
+                    return InvokeStaticAction("StellarFramework.Audio.AudioKit", "StopMusic");
+                case "audio.stop_all_sounds":
+                    return InvokeStaticAction("StellarFramework.Audio.AudioKit", "StopAllSounds");
+                case "time.set_scale":
+                    return SetStaticProperty(FindLoadedType("StellarFramework.TimeKit") != null ? "StellarFramework.TimeKit" : "StellarFramework.Time.TimeKit", "TimeScale", numVal);
+                case "time.pause":
+                    return InvokeStaticAction(FindLoadedType("StellarFramework.TimeKit") != null ? "StellarFramework.TimeKit" : "StellarFramework.Time.TimeKit", "Pause");
+                case "time.resume":
+                    return InvokeStaticAction(FindLoadedType("StellarFramework.TimeKit") != null ? "StellarFramework.TimeKit" : "StellarFramework.Time.TimeKit", "Resume");
+                case "reskit.unload_unused":
+                    Resources.UnloadUnusedAssets();
+                    return new Dictionary<string, object> { { "success", true }, { "command", cmd } };
+                default:
+                    return ErrorResult($"Unsupported runtime command '{cmd}'.");
+            }
+        }
+
+        private static Type FindLoadedType(string fullName)
+        {
+            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            for (int i = 0; i < assemblies.Length; i++)
+            {
+                Type t = assemblies[i].GetType(fullName, throwOnError: false);
+                if (t != null) return t;
+            }
+
+            return null;
+        }
+
+        private static object ReadMember(Type type, object instance, string name)
+        {
+            FieldInfo f = type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
+            if (f != null) return f.GetValue(instance);
+            PropertyInfo p = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+            return p != null ? p.GetValue(instance) : null;
+        }
+
+        private static object ReadStaticProperty(Type type, string name)
+        {
+            PropertyInfo p = type.GetProperty(name, BindingFlags.Public | BindingFlags.Static);
+            if (p != null) return p.GetValue(null);
+            FieldInfo f = type.GetField(name, BindingFlags.Public | BindingFlags.Static);
+            return f != null ? f.GetValue(null) : null;
+        }
+
+        private static object InvokeStaticAction(string typeName, string methodName)
+        {
+            Type type = FindLoadedType(typeName);
+            if (type == null) return ErrorResult($"Type '{typeName}' is not loaded.");
+            MethodInfo method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+            if (method == null) return ErrorResult($"Method '{typeName}.{methodName}()' not found.");
+            method.Invoke(null, null);
+            return new Dictionary<string, object> { { "success", true }, { "invoked", $"{typeName}.{methodName}" } };
+        }
+
+        private static object SetStaticProperty(string typeName, string propertyName, object value)
+        {
+            Type type = FindLoadedType(typeName);
+            if (type == null) return ErrorResult($"Type '{typeName}' is not loaded.");
+            PropertyInfo prop = type.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Static);
+            if (prop == null || !prop.CanWrite) return ErrorResult($"Writable property '{typeName}.{propertyName}' not found.");
+            prop.SetValue(null, Convert.ChangeType(value, prop.PropertyType));
+            return new Dictionary<string, object> { { "success", true }, { "property", $"{typeName}.{propertyName}" }, { "value", value } };
+        }
+
+        private static double GetArgDouble(Dictionary<string, object> args, string key, double fallback)
+        {
+            if (args != null && args.TryGetValue(key, out object val) && val != null)
+            {
+                if (val is double d) return d;
+                if (val is long l) return l;
+                if (val is int i) return i;
+                if (double.TryParse(val.ToString(), out double parsed)) return parsed;
+            }
+
+            return fallback;
         }
 
         private static IEnumerable<string> EnumerateUserCSharpFiles(string absDir)

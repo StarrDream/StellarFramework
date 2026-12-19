@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/StarrDream/StellarFramework/releases"><img src="https://img.shields.io/badge/release-v2.1.0-38BDF8?style=flat-square" alt="Release" /></a>
+  <a href="https://github.com/StarrDream/StellarFramework/releases"><img src="https://img.shields.io/badge/release-v2.1.1-38BDF8?style=flat-square" alt="Release" /></a>
   <a href="https://unity.com/"><img src="https://img.shields.io/badge/Unity-2022.3%20LTS%2B-111827?style=flat-square&logo=unity" alt="Unity 2022.3 LTS+" /></a>
   <a href="#安装"><img src="https://img.shields.io/badge/UPM-Git%20URL%20Ready-6366F1?style=flat-square" alt="UPM Ready" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" alt="MIT License" /></a>
@@ -35,7 +35,7 @@
 打开 `Window → Package Manager → + → Add package from git URL...`，输入：
 
 ```text
-https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework#v2.1.0
+https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework#v2.1.1
 ```
 
 - 首次导入若工程未安装 `UniTask`，编辑器会自动拉取该核心依赖。
@@ -45,7 +45,7 @@ https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework
 ### 导入 / 移除示例工程（Tank Arena）
 
 1. 在 `Package Manager` 中选中 **StellarFramework**，切到 **Samples** 页签，点击 **`Tank Arena (Framework Demo)` → `Import`**。
-2. 打开 `Assets/Samples/StellarFramework/2.1.0/Tank Arena (Framework Demo)/Scene/FrameworkDemo.unity` 运行。
+2. 打开 `Assets/Samples/StellarFramework/2.1.1/Tank Arena (Framework Demo)/Scene/FrameworkDemo.unity` 运行。
 3. 不再需要时，直接删除 `Assets/Samples/StellarFramework/` 目录即可干净移除。
 
 <details>
@@ -151,8 +151,8 @@ public sealed class ShopPanel : StellarUIPanel
 
 打开 `StellarFramework → Tools Hub`（快捷键 `Ctrl+Shift+T`）：
 
-- **现代化工作台**：支持 Unity 亮/暗主题自适应、底栏/设置抽屉一键切换 **简体中文 / English**（覆盖全部内置与 Kit 工具面板）。
-- **StellarFramework 专属 MCP 服务**：零外部依赖的本地 Streamable HTTP MCP 服务（默认 `http://127.0.0.1:8095/mcp`，含 `/health` 健康检查）。顶栏可一键启停、复制地址与切换只读安全模式（`RO / RW`），并在 `Stellar MCP 服务` 面板中按分组开关工具（工程/Kit 检视、MSV 架构扫描、MSV 边界审计、框架文档检索、脚手架生成等）以及一键复制 Antigravity / Cursor / Claude Code / Codex 客户端配置。
+- **现代化工作台与自定义排序**：支持 Unity 亮/暗主题自适应、底栏/设置抽屉一键切换 **简体中文 / English**；侧边栏内置常用优先级排序，并支持点击「排序」自定义分组与模块顺序且本地持久记忆。
+- **StellarFramework 专属 MCP 服务**：零外部依赖的本地 Streamable HTTP MCP 服务（默认从 `10010` 起递增探测至 `10019`，含 `/health` 健康检查）。已与 AI Skills 合并为 **`AI & MCP 助手`** 统一页面，支持一键启停、复制地址与客户端配置（Antigravity / Cursor / Claude Code / Codex）、只读安全模式（`RO / RW`），并覆盖 **Editor Kit（脚手架、UIKitCodeGen、Singleton/AssetsMap 生成、UPM 安装、MSV 审计）** 与 **Play Mode Runtime Kit（UIKit / AudioKit / TimeKit / SaveKit / SettingsKit 实时快照与调试）** 共 23 项工具。
 - **自动检查与一键更新**：自动对比 GitHub Releases 最新版本；检测到更新后可在顶栏直接 **一键通过 UPM 更新**、**查看 Release** 或 **忽略此版本**（并在设置抽屉随时手动检查或重置忽略记录）。
 - **可选 AI Skills 生态**：随包附带 `AGENTS.md`、6 份领域 Skill 与 11 个 Python 3 静态检查/脚手架脚本，可在 `Tools Hub → AI Skills 助手` 一键同步至工程根目录 `.agents/skills/`。
 
@@ -164,7 +164,7 @@ public sealed class ShopPanel : StellarUIPanel
 ## 相关链接与社区
 
 - [更新日志 (CHANGELOG)](CHANGELOG.md) · [贡献指南 (CONTRIBUTING)](CONTRIBUTING.md) · [安全策略 (SECURITY)](SECURITY.md)
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev)：开发源码仓与完整测试套件（当前发布提交：[5892fab343cbe2cea0d9abf5a25991992470d28a](https://github.com/StarrDream/StellarFramework.Dev/commit/5892fab343cbe2cea0d9abf5a25991992470d28a)）
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev)：开发源码仓与完整测试套件（当前发布提交：[38e44a5a78182d0fa2ded5a720170a367a69023c](https://github.com/StarrDream/StellarFramework.Dev/commit/38e44a5a78182d0fa2ded5a720170a367a69023c)）
 - 致谢与参考：[QFramework](https://github.com/liangxiegame/QFramework)
 
 ## License

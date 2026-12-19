@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "catalogId": "stellarframework.repository-release",
   "sourceRepository": "StarrDream/StellarFramework.Dev",
-  "releaseVersion": "2.1.0",
+  "releaseVersion": "2.1.1",
   "general": {
     "repository": "StarrDream/StellarFramework",
     "profileIds": [

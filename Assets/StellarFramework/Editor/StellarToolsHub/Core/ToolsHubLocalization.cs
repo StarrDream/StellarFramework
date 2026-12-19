@@ -40,6 +40,7 @@ namespace StellarFramework.Editor
             {
                 { "Quick Start", "Quick Start" },
                 { "快速开始", "Quick Start" },
+                { "AI & MCP 助手", "AI & MCP Hub" },
                 { "新项目向导 (New Game Setup)", "New Game Setup" },
                 { "新项目向导", "New Game Setup" },
                 { "AI Skills 助手", "AI Skills Assistant" },

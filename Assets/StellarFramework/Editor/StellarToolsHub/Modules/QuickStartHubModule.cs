@@ -6,6 +6,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace StellarFramework.Editor.Modules
 {
@@ -176,15 +177,114 @@ namespace StellarFramework.Editor.Modules
 
         private readonly List<QuickStartEntry> _entries = new List<QuickStartEntry>();
         private readonly List<EnvironmentCheckResult> _checks = new List<EnvironmentCheckResult>();
+        private readonly ProjectSetupHubModule _projectSetup = new ProjectSetupHubModule();
         private ToolsHubLanguage _cachedLanguage;
         private bool _showWelcomePortal = true;
         private bool _hasFrameworkDemo;
+        private int _activeTab;
+        private Button _quickStartTabBtn;
+        private Button _projectSetupTabBtn;
+        private VisualElement _quickStartPane;
+        private VisualElement _projectSetupPane;
         private EditorApplication.CallbackFunction _pendingEnvironmentRefreshAction;
 
         public override string Icon => "d_UnityEditor.ConsoleWindow";
         public override string Description => L(
-            "新人第一入口：按当前工程环境引导生成项目骨架、阅读已安装 Kit 文档并检查环境。",
-            "First stop for new projects: scaffold starter code, browse installed Kit docs, and run environment diagnostics.");
+            "快速上手与新项目向导二合一：30 秒生成 2.0 骨架与演示场景、体验 Tank Arena、检查环境并直达框架文档。",
+            "Quick Start & New Project Setup combined: scaffold a 2.0 starter & demo scene in 30s, try Tank Arena, run diagnostics, and browse docs.");
+
+        public override VisualElement CreateView()
+        {
+            _projectSetup.Initialize(Window);
+
+            bool dark = EditorGUIUtility.isProSkin;
+            Color barBg = dark ? new Color(0.13f, 0.14f, 0.16f) : new Color(0.92f, 0.93f, 0.95f);
+            Color border = dark ? new Color(0.24f, 0.26f, 0.31f) : new Color(0.80f, 0.82f, 0.85f);
+
+            var root = new VisualElement { style = { flexGrow = 1f, flexDirection = FlexDirection.Column } };
+
+            var tabBar = new VisualElement
+            {
+                style =
+                {
+                    flexShrink = 0f,
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center,
+                    paddingLeft = 14,
+                    paddingRight = 14,
+                    paddingTop = 8,
+                    paddingBottom = 8,
+                    backgroundColor = barBg,
+                    borderBottomColor = border,
+                    borderBottomWidth = 1
+                }
+            };
+
+            _quickStartTabBtn = new Button(() => SwitchTab(0))
+            {
+                text = L("快速开始 (Quick Start)", "Quick Start"),
+                style = { height = 28, paddingLeft = 14, paddingRight = 14, marginRight = 8, borderTopLeftRadius = 6, borderTopRightRadius = 6, borderBottomLeftRadius = 6, borderBottomRightRadius = 6 }
+            };
+            _projectSetupTabBtn = new Button(() => SwitchTab(1))
+            {
+                text = L("新项目向导 (New Game Setup)", "New Project Setup"),
+                style = { height = 28, paddingLeft = 14, paddingRight = 14, borderTopLeftRadius = 6, borderTopRightRadius = 6, borderBottomLeftRadius = 6, borderBottomRightRadius = 6 }
+            };
+            tabBar.Add(_quickStartTabBtn);
+            tabBar.Add(_projectSetupTabBtn);
+            root.Add(tabBar);
+
+            var scroll = new ScrollView { style = { flexGrow = 1f } };
+            var imgui = new IMGUIContainer(() =>
+            {
+                Window?.EnsureLegacyStyles();
+                OnGUI();
+            })
+            {
+                style = { flexGrow = 1f, paddingLeft = 16, paddingRight = 16, paddingTop = 14, paddingBottom = 16 }
+            };
+            scroll.Add(imgui);
+            _quickStartPane = scroll;
+
+            _projectSetupPane = _projectSetup.CreateView();
+            _projectSetupPane.style.flexGrow = 1f;
+
+            root.Add(_quickStartPane);
+            root.Add(_projectSetupPane);
+
+            ApplyTabVisuals();
+            return root;
+        }
+
+        public void SwitchTab(int tabIndex)
+        {
+            _activeTab = tabIndex == 1 ? 1 : 0;
+            ApplyTabVisuals();
+        }
+
+        private void ApplyTabVisuals()
+        {
+            if (_quickStartPane == null || _projectSetupPane == null) return;
+            bool isSetup = _activeTab == 1;
+            _quickStartPane.style.display = isSetup ? DisplayStyle.None : DisplayStyle.Flex;
+            _projectSetupPane.style.display = isSetup ? DisplayStyle.Flex : DisplayStyle.None;
+
+            bool dark = EditorGUIUtility.isProSkin;
+            Color accent = dark ? new Color(0.36f, 0.61f, 1.00f) : new Color(0.15f, 0.39f, 0.85f);
+            Color idleBg = dark ? new Color(0.19f, 0.20f, 0.24f) : new Color(0.86f, 0.88f, 0.91f);
+            Color idleText = dark ? new Color(0.75f, 0.78f, 0.84f) : new Color(0.22f, 0.25f, 0.30f);
+
+            StyleTabButton(_quickStartTabBtn, !isSetup, accent, idleBg, idleText);
+            StyleTabButton(_projectSetupTabBtn, isSetup, accent, idleBg, idleText);
+        }
+
+        private static void StyleTabButton(Button btn, bool active, Color accent, Color idleBg, Color idleText)
+        {
+            if (btn == null) return;
+            btn.style.backgroundColor = active ? accent : idleBg;
+            btn.style.color = active ? Color.white : idleText;
+            btn.style.unityFontStyleAndWeight = active ? FontStyle.Bold : FontStyle.Normal;
+        }
 
         public override void OnEnable()
         {
@@ -297,7 +397,7 @@ namespace StellarFramework.Editor.Modules
                         GUILayout.FlexibleSpace();
                         if (PrimaryButton(L("一键生成新项目骨架", "Generate Project Scaffold"), GUILayout.Width(210), GUILayout.Height(42)))
                         {
-                            StellarFrameworkTools.OpenModule<ProjectSetupHubModule>();
+                            SwitchTab(1);
                             GUI.FocusControl(null);
                             return;
                         }
@@ -406,7 +506,7 @@ namespace StellarFramework.Editor.Modules
                 case QuickStartActionKind.OpenModule:
                     if (string.Equals(entry.TargetPath, FrameworkQuickStartCatalog.ProjectSetupModuleKey, StringComparison.Ordinal))
                     {
-                        StellarFrameworkTools.OpenModule<ProjectSetupHubModule>();
+                        SwitchTab(1);
                     }
                     else if (string.Equals(entry.TargetPath, FrameworkQuickStartCatalog.DocumentationModuleKey, StringComparison.Ordinal))
                     {

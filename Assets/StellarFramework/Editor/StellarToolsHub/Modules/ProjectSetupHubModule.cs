@@ -611,15 +611,14 @@ namespace {ns}
     }
 
     /// <summary>
-    /// ToolsHub 新项目一键脚手架模块：帮助新人 30 秒生成标准 MSV + Bootstrap + 可直接点 Play 的启动场景。
+    /// ToolsHub 新项目一键脚手架模块（已合并嵌入 QuickStartHubModule 的「新项目向导」页签，避免侧边栏重复入口）。
     /// </summary>
-    [StellarTool("新项目向导 (New Game Setup)", "Start Here", -500)]
     public sealed class ProjectSetupHubModule : ToolModule
     {
-        private static readonly Color CardBg = new Color(0.18f, 0.20f, 0.24f);
-        private static readonly Color CardBorder = new Color(0.28f, 0.32f, 0.38f);
-        private static readonly Color TextPrimary = new Color(0.95f, 0.97f, 0.99f);
-        private static readonly Color TextMuted = new Color(0.73f, 0.78f, 0.85f);
+        private static Color CardBg => EditorGUIUtility.isProSkin ? new Color(0.16f, 0.17f, 0.20f) : new Color(0.96f, 0.97f, 0.98f);
+        private static Color CardBorder => EditorGUIUtility.isProSkin ? new Color(0.24f, 0.26f, 0.31f) : new Color(0.80f, 0.82f, 0.85f);
+        private static Color TextPrimary => EditorGUIUtility.isProSkin ? new Color(0.93f, 0.94f, 0.96f) : new Color(0.12f, 0.13f, 0.16f);
+        private static Color TextMuted => EditorGUIUtility.isProSkin ? new Color(0.68f, 0.71f, 0.77f) : new Color(0.38f, 0.41f, 0.46f);
 
         private readonly ProjectSetupOptions _options = new ProjectSetupOptions();
         private Label _statusLabel;

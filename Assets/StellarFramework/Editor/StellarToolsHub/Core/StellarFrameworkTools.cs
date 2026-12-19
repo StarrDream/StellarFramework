@@ -136,6 +136,7 @@ namespace StellarFramework.Editor
         private ToolModule _currentModule;
         private string _search = string.Empty;
         private bool _settingsDrawerOpen;
+        private bool _reorderMode;
         private string _updateFeedback = string.Empty;
 
         // Topbar live widgets
@@ -232,7 +233,7 @@ namespace StellarFramework.Editor
             EditorApplication.delayCall += RefreshLiveBars;
         }
 
-        private void EnsureLegacyStyles()
+        public void EnsureLegacyStyles()
         {
             if (_legacyStylesReady)
             {
@@ -557,47 +558,29 @@ namespace StellarFramework.Editor
 
             topBar.Add(new VisualElement { style = { flexGrow = 1f } });
 
-            // Refresh Modules Button
-            var refreshBtn = new Button(() =>
-            {
-                string selectedTitle = _currentModule?.Title;
-                _currentModule?.OnDisable();
-                ScanAndRegisterModules(selectedTitle);
-                RebuildUi();
-            })
-            {
-                text = T("刷新", "Refresh"),
-                style =
+            // Refresh Modules Button (with native Unity icon)
+            var refreshBtn = CreateIconTextButton(
+                LoadEditorIcon("d_Refresh", "Refresh"),
+                T("刷新", "Refresh"),
+                T("刷新 ToolsHub 模块列表", "Refresh ToolsHub modules"),
+                () =>
                 {
-                    height = 26,
-                    paddingLeft = 10,
-                    paddingRight = 10,
-                    marginRight = 6,
-                    borderTopLeftRadius = 6,
-                    borderTopRightRadius = 6,
-                    borderBottomLeftRadius = 6,
-                    borderBottomRightRadius = 6
-                }
-            };
+                    string selectedTitle = _currentModule?.Title;
+                    _currentModule?.OnDisable();
+                    ScanAndRegisterModules(selectedTitle);
+                    RebuildUi();
+                },
+                bold: false);
+            refreshBtn.style.marginRight = 6;
             topBar.Add(refreshBtn);
 
-            // Settings Drawer Button
-            var settingsBtn = new Button(ToggleSettingsDrawer)
-            {
-                text = T("⚙ 设置", "⚙ Settings"),
-                tooltip = T("打开 MCP、语言与框架更新设置", "Open MCP, Language & Framework Update Settings"),
-                style =
-                {
-                    height = 26,
-                    paddingLeft = 10,
-                    paddingRight = 10,
-                    unityFontStyleAndWeight = FontStyle.Bold,
-                    borderTopLeftRadius = 6,
-                    borderTopRightRadius = 6,
-                    borderBottomLeftRadius = 6,
-                    borderBottomRightRadius = 6
-                }
-            };
+            // Settings Drawer Button (with native Unity gear icon — avoids missing Unicode glyph □)
+            var settingsBtn = CreateIconTextButton(
+                LoadEditorIcon("d_SettingsIcon", "SettingsIcon", "d__Popup", "_Popup"),
+                T("设置", "Settings"),
+                T("打开 MCP、语言、排序与框架更新设置", "Open MCP, Language, Ordering & Framework Update Settings"),
+                ToggleSettingsDrawer,
+                bold: true);
             topBar.Add(settingsBtn);
 
             return topBar;
@@ -737,17 +720,80 @@ namespace StellarFramework.Editor
             sidebarPane.style.paddingTop = 10;
             sidebarPane.style.paddingBottom = 10;
 
+            var headerRow = new VisualElement
+            {
+                style =
+                {
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center,
+                    marginBottom = 8
+                }
+            };
             Label header = new Label(T("工具模块", "Tools"))
             {
                 style =
                 {
+                    flexGrow = 1f,
                     unityFontStyleAndWeight = FontStyle.Bold,
                     fontSize = 13,
-                    color = TextPrimary,
-                    marginBottom = 8
+                    color = TextPrimary
                 }
             };
-            sidebarPane.Add(header);
+            headerRow.Add(header);
+
+            var reorderBtn = new Button(() =>
+            {
+                _reorderMode = !_reorderMode;
+                RebuildUi();
+            })
+            {
+                text = _reorderMode ? T("完成排序", "Done") : T("排序", "Reorder"),
+                tooltip = T("自定义分组与工具模块显示顺序（自动保存到本地）", "Customize group and module display order (saved locally)"),
+                style =
+                {
+                    height = 22,
+                    fontSize = 10,
+                    unityFontStyleAndWeight = _reorderMode ? FontStyle.Bold : FontStyle.Normal,
+                    backgroundColor = _reorderMode ? Accent : CardBackgroundSoft,
+                    color = _reorderMode ? Color.white : TextSecondary,
+                    paddingLeft = 8,
+                    paddingRight = 8,
+                    borderTopLeftRadius = 5,
+                    borderTopRightRadius = 5,
+                    borderBottomLeftRadius = 5,
+                    borderBottomRightRadius = 5
+                }
+            };
+            headerRow.Add(reorderBtn);
+
+            if (_reorderMode)
+            {
+                var resetOrderBtn = new Button(() =>
+                {
+                    ToolsHubOrderSettings.ResetAll(_groupedModules.Keys);
+                    ApplyModuleOrdering();
+                    RefreshSidebar();
+                })
+                {
+                    text = T("重置", "Reset"),
+                    tooltip = T("恢复默认常用顺序", "Restore default order"),
+                    style =
+                    {
+                        height = 22,
+                        fontSize = 10,
+                        marginLeft = 4,
+                        paddingLeft = 6,
+                        paddingRight = 6,
+                        borderTopLeftRadius = 5,
+                        borderTopRightRadius = 5,
+                        borderBottomLeftRadius = 5,
+                        borderBottomRightRadius = 5
+                    }
+                };
+                headerRow.Add(resetOrderBtn);
+            }
+
+            sidebarPane.Add(headerRow);
 
             _searchField = new ToolbarSearchField();
             _searchField.value = _search;
@@ -1032,8 +1078,9 @@ namespace StellarFramework.Editor
             });
             header.Add(new Button(() => SetSettingsDrawerOpen(false))
             {
-                text = "✕",
-                style = { width = 26, height = 24 }
+                text = "X",
+                tooltip = T("关闭设置", "Close Settings"),
+                style = { width = 26, height = 24, unityFontStyleAndWeight = FontStyle.Bold }
             });
             drawer.Add(header);
 
@@ -1091,7 +1138,7 @@ namespace StellarFramework.Editor
             mcpGroup.Add(readOnlyToggle);
 
             var portRow = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 6, marginBottom = 6 } };
-            var portField = new IntegerField(T("端口", "Port")) { value = StellarMcpSettings.PreferredPort, style = { flexGrow = 1f, marginRight = 6 } };
+            var portField = new IntegerField(T("端口 (10010-10019)", "Port (10010-10019)")) { value = StellarMcpSettings.PreferredPort, style = { flexGrow = 1f, marginRight = 6 } };
             portRow.Add(portField);
             portRow.Add(new Button(() =>
             {
@@ -1106,19 +1153,50 @@ namespace StellarFramework.Editor
             AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Inspection, T("工程与框架检视工具", "Inspection Tools"));
             AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Documentation, T("文档与 AI Skills 检索工具", "Docs & AI Skills Tools"));
             AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Audit, T("MSV 边界审计工具", "MSV Audit Tools"));
-            AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Actions, T("脚手架与写入操作工具", "Actions & Scaffolding Tools"));
+            AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Actions, T("Editor Kit 能力与代码生成", "Editor Kit & CodeGen Tools"));
+            AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Runtime, T("Runtime Kit 运行时诊断与控制", "Runtime Kit Live Tools"));
 
             var openMcpBtn = new Button(() =>
             {
                 SetSettingsDrawerOpen(false);
-                OpenModule<Modules.StellarMcpHubModule>();
+                Modules.AiSkillsHubModule.OpenMcpTab();
             })
             {
-                text = T("打开 MCP 详情与客户端配置", "Open MCP Details & Client Config"),
+                text = T("打开 AI & MCP 详情面板", "Open AI & MCP Panel"),
                 style = { height = 26, marginTop = 8 }
             };
             mcpGroup.Add(openMcpBtn);
             scroll.Add(mcpGroup);
+
+            // Section 2b: Sidebar Order
+            var orderGroup = CreateDrawerSection(T("工具模块排序", "Module Ordering"));
+            orderGroup.Add(new Label(T("可开启侧边栏「排序」模式自由调整分组和模块顺序，本地自动记忆。", "Use sidebar Reorder mode to customize group and module order; saved locally."))
+            {
+                style = { fontSize = 11, color = TextSecondary, whiteSpace = WhiteSpace.Normal, marginBottom = 6 }
+            });
+            var orderBtnRow = new VisualElement { style = { flexDirection = FlexDirection.Row } };
+            orderBtnRow.Add(new Button(() =>
+            {
+                _reorderMode = !_reorderMode;
+                SetSettingsDrawerOpen(false);
+                RebuildUi();
+            })
+            {
+                text = _reorderMode ? T("退出排序模式", "Exit Reorder Mode") : T("进入排序模式", "Enter Reorder Mode"),
+                style = { flexGrow = 1f, height = 26, marginRight = 6 }
+            });
+            orderBtnRow.Add(new Button(() =>
+            {
+                ToolsHubOrderSettings.ResetAll(_groupedModules.Keys);
+                ApplyModuleOrdering();
+                RefreshSidebar();
+            })
+            {
+                text = T("恢复默认", "Reset Default"),
+                style = { width = 96, height = 26 }
+            });
+            orderGroup.Add(orderBtnRow);
+            scroll.Add(orderGroup);
 
             // Section 3: Framework Updates
             var updateGroup = CreateDrawerSection(T("框架版本与更新", "Framework Updates"));
@@ -1347,9 +1425,13 @@ namespace StellarFramework.Editor
             _sidebarScrollView.Clear();
             _moduleButtons.Clear();
 
-            foreach (KeyValuePair<string, List<ToolModule>> group in _groupedModules)
+            List<string> orderedGroupKeys = _groupedModules.Keys.ToList();
+            bool canReorder = _reorderMode && string.IsNullOrEmpty(_search);
+
+            for (int gIdx = 0; gIdx < orderedGroupKeys.Count; gIdx++)
             {
-                List<ToolModule> modules = group.Value;
+                string groupKey = orderedGroupKeys[gIdx];
+                List<ToolModule> modules = _groupedModules[groupKey];
                 if (!string.IsNullOrEmpty(_search))
                 {
                     modules = modules
@@ -1364,18 +1446,100 @@ namespace StellarFramework.Editor
                 }
 
                 bool hasCurrentModule = _currentModule != null && modules.Contains(_currentModule);
-                bool defaultExpanded = !DefaultCollapsedGroups.Contains(group.Key);
-                if (!_groupFoldoutStates.TryGetValue(group.Key, out bool isExpanded))
+                bool defaultExpanded = !DefaultCollapsedGroups.Contains(groupKey);
+                if (!_groupFoldoutStates.TryGetValue(groupKey, out bool isExpanded))
                 {
                     isExpanded = defaultExpanded;
-                    _groupFoldoutStates[group.Key] = isExpanded;
+                    _groupFoldoutStates[groupKey] = isExpanded;
                 }
 
-                bool effectiveExpanded = !string.IsNullOrEmpty(_search) || hasCurrentModule || isExpanded;
-                string groupKey = group.Key;
+                bool effectiveExpanded = canReorder || !string.IsNullOrEmpty(_search) || hasCurrentModule || isExpanded;
+
+                if (canReorder)
+                {
+                    var groupReorderBar = new VisualElement
+                    {
+                        style =
+                        {
+                            flexDirection = FlexDirection.Row,
+                            alignItems = Align.Center,
+                            marginTop = 8,
+                            marginBottom = 3,
+                            paddingLeft = 6,
+                            paddingRight = 4,
+                            paddingTop = 3,
+                            paddingBottom = 3,
+                            backgroundColor = ChromeBackground,
+                            borderTopLeftRadius = 5,
+                            borderTopRightRadius = 5,
+                            borderBottomLeftRadius = 5,
+                            borderBottomRightRadius = 5
+                        }
+                    };
+                    groupReorderBar.Add(new Label($"{ToolsHubLocalization.Group(groupKey)} ({modules.Count})")
+                    {
+                        style = { flexGrow = 1f, unityFontStyleAndWeight = FontStyle.Bold, fontSize = 11, color = Accent }
+                    });
+                    string capturedGroup = groupKey;
+                    var upGroupBtn = CreateMiniMoveButton(T("上", "Up"), gIdx > 0, () =>
+                    {
+                        if (ToolsHubOrderSettings.MoveGroup(orderedGroupKeys, capturedGroup, -1))
+                        {
+                            ApplyModuleOrdering();
+                            RefreshSidebar();
+                        }
+                    });
+                    var downGroupBtn = CreateMiniMoveButton(T("下", "Dn"), gIdx < orderedGroupKeys.Count - 1, () =>
+                    {
+                        if (ToolsHubOrderSettings.MoveGroup(orderedGroupKeys, capturedGroup, 1))
+                        {
+                            ApplyModuleOrdering();
+                            RefreshSidebar();
+                        }
+                    });
+                    groupReorderBar.Add(upGroupBtn);
+                    groupReorderBar.Add(downGroupBtn);
+                    _sidebarScrollView.Add(groupReorderBar);
+
+                    for (int mIdx = 0; mIdx < modules.Count; mIdx++)
+                    {
+                        ToolModule module = modules[mIdx];
+                        var modRow = new VisualElement
+                        {
+                            style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginBottom = 3 }
+                        };
+                        Button modBtn = BuildSidebarModuleButton(module);
+                        modBtn.style.flexGrow = 1f;
+                        modBtn.style.marginBottom = 0;
+                        modRow.Add(modBtn);
+
+                        ToolModule capturedMod = module;
+                        List<ToolModule> capturedList = modules;
+                        modRow.Add(CreateMiniMoveButton(T("上", "Up"), mIdx > 0, () =>
+                        {
+                            if (ToolsHubOrderSettings.MoveModule(capturedGroup, capturedList, capturedMod, -1))
+                            {
+                                ApplyModuleOrdering();
+                                RefreshSidebar();
+                            }
+                        }));
+                        modRow.Add(CreateMiniMoveButton(T("下", "Dn"), mIdx < modules.Count - 1, () =>
+                        {
+                            if (ToolsHubOrderSettings.MoveModule(capturedGroup, capturedList, capturedMod, 1))
+                            {
+                                ApplyModuleOrdering();
+                                RefreshSidebar();
+                            }
+                        }));
+                        _sidebarScrollView.Add(modRow);
+                    }
+
+                    continue;
+                }
+
                 Foldout groupFoldout = new Foldout
                 {
-                    text = $"{ToolsHubLocalization.Group(group.Key)} ({modules.Count})",
+                    text = $"{ToolsHubLocalization.Group(groupKey)} ({modules.Count})",
                     value = effectiveExpanded,
                     style =
                     {
@@ -1386,46 +1550,142 @@ namespace StellarFramework.Editor
                         fontSize = 11
                     }
                 };
+                string foldoutGroupKey = groupKey;
                 groupFoldout.RegisterValueChangedCallback(evt =>
                 {
                     if (evt.target == groupFoldout && string.IsNullOrEmpty(_search))
                     {
-                        _groupFoldoutStates[groupKey] = evt.newValue;
+                        _groupFoldoutStates[foldoutGroupKey] = evt.newValue;
                     }
                 });
                 _sidebarScrollView.Add(groupFoldout);
 
                 foreach (ToolModule module in modules)
                 {
-                    bool selected = module == _currentModule;
-                    Button button = new Button(() => SelectModule(module))
-                    {
-                        text = module.LocalizedTitle
-                    };
-                    button.style.unityTextAlign = TextAnchor.MiddleLeft;
-                    button.style.height = 31;
-                    button.style.marginBottom = 3;
-                    button.style.unityFontStyleAndWeight = selected ? FontStyle.Bold : FontStyle.Normal;
-                    button.style.fontSize = 12;
-                    button.style.backgroundColor = selected ? AccentDark : CardBackgroundSoft;
-                    button.style.color = TextPrimary;
-                    button.style.borderTopLeftRadius = 7;
-                    button.style.borderTopRightRadius = 7;
-                    button.style.borderBottomLeftRadius = 7;
-                    button.style.borderBottomRightRadius = 7;
-                    button.style.borderLeftWidth = selected ? 3 : 1;
-                    button.style.borderRightWidth = 1;
-                    button.style.borderTopWidth = 1;
-                    button.style.borderBottomWidth = 1;
-                    button.style.borderLeftColor = selected ? Accent : BorderColor;
-                    button.style.borderRightColor = BorderColor;
-                    button.style.borderTopColor = BorderColor;
-                    button.style.borderBottomColor = BorderColor;
-                    button.style.paddingLeft = 10;
-                    _moduleButtons[module] = button;
-                    groupFoldout.Add(button);
+                    groupFoldout.Add(BuildSidebarModuleButton(module));
                 }
             }
+        }
+
+        private Button BuildSidebarModuleButton(ToolModule module)
+        {
+            bool selected = module == _currentModule;
+            Button button = new Button(() => SelectModule(module))
+            {
+                text = module.LocalizedTitle
+            };
+            button.style.unityTextAlign = TextAnchor.MiddleLeft;
+            button.style.height = 31;
+            button.style.marginBottom = 3;
+            button.style.unityFontStyleAndWeight = selected ? FontStyle.Bold : FontStyle.Normal;
+            button.style.fontSize = 12;
+            button.style.backgroundColor = selected ? AccentDark : CardBackgroundSoft;
+            button.style.color = TextPrimary;
+            button.style.borderTopLeftRadius = 7;
+            button.style.borderTopRightRadius = 7;
+            button.style.borderBottomLeftRadius = 7;
+            button.style.borderBottomRightRadius = 7;
+            button.style.borderLeftWidth = selected ? 3 : 1;
+            button.style.borderRightWidth = 1;
+            button.style.borderTopWidth = 1;
+            button.style.borderBottomWidth = 1;
+            button.style.borderLeftColor = selected ? Accent : BorderColor;
+            button.style.borderRightColor = BorderColor;
+            button.style.borderTopColor = BorderColor;
+            button.style.borderBottomColor = BorderColor;
+            button.style.paddingLeft = 10;
+            _moduleButtons[module] = button;
+            return button;
+        }
+
+        private static Button CreateMiniMoveButton(string label, bool enabled, Action onClick)
+        {
+            var btn = new Button(onClick)
+            {
+                text = label,
+                style =
+                {
+                    width = 28,
+                    height = 22,
+                    fontSize = 10,
+                    marginLeft = 3,
+                    paddingLeft = 2,
+                    paddingRight = 2,
+                    borderTopLeftRadius = 4,
+                    borderTopRightRadius = 4,
+                    borderBottomLeftRadius = 4,
+                    borderBottomRightRadius = 4
+                }
+            };
+            btn.SetEnabled(enabled);
+            return btn;
+        }
+
+        private static Texture2D LoadEditorIcon(params string[] iconNames)
+        {
+            if (iconNames == null) return null;
+            for (int i = 0; i < iconNames.Length; i++)
+            {
+                GUIContent content = EditorGUIUtility.IconContent(iconNames[i]);
+                if (content != null && content.image is Texture2D tex)
+                {
+                    return tex;
+                }
+            }
+
+            return null;
+        }
+
+        private static Button CreateIconTextButton(Texture2D icon, string label, string tooltip, Action onClick, bool bold)
+        {
+            var btn = new Button(onClick)
+            {
+                tooltip = tooltip,
+                style =
+                {
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center,
+                    justifyContent = Justify.Center,
+                    height = 26,
+                    paddingLeft = 8,
+                    paddingRight = 10,
+                    borderTopLeftRadius = 6,
+                    borderTopRightRadius = 6,
+                    borderBottomLeftRadius = 6,
+                    borderBottomRightRadius = 6
+                }
+            };
+
+            if (icon != null)
+            {
+                var img = new Image
+                {
+                    image = icon,
+                    scaleMode = ScaleMode.ScaleToFit,
+                    pickingMode = PickingMode.Ignore,
+                    style = { width = 14, height = 14, marginRight = 5 }
+                };
+                btn.Add(img);
+            }
+
+            btn.Add(new Label(label)
+            {
+                pickingMode = PickingMode.Ignore,
+                style =
+                {
+                    fontSize = 11,
+                    unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal,
+                    color = TextPrimary,
+                    marginLeft = 0,
+                    marginRight = 0,
+                    marginTop = 0,
+                    marginBottom = 0,
+                    paddingLeft = 0,
+                    paddingRight = 0
+                }
+            });
+
+            return btn;
         }
 
         private void RefreshContent()
@@ -1555,37 +1815,47 @@ namespace StellarFramework.Editor
                 }
             }
 
-            List<ToolModule> sortedModules = _allModules.OrderBy(m => m.Order).ToList();
-            foreach (ToolModule module in sortedModules)
-            {
-                if (!_groupedModules.ContainsKey(module.Group))
-                {
-                    _groupedModules[module.Group] = new List<ToolModule>();
-                }
+            ApplyModuleOrdering();
 
-                _groupedModules[module.Group].Add(module);
-            }
-
-            _groupedModules = _groupedModules
-                .OrderBy(pair => GetGroupOrder(pair.Key))
-                .ThenBy(pair => pair.Key, StringComparer.Ordinal)
-                .ToDictionary(pair => pair.Key, pair => pair.Value);
-
-            ToolModule selected = sortedModules.FirstOrDefault(module =>
+            List<ToolModule> orderedAll = _groupedModules.Values.SelectMany(list => list).ToList();
+            ToolModule selected = orderedAll.FirstOrDefault(module =>
                 currentType != null && module.GetType() == currentType);
             if (selected == null && !string.IsNullOrEmpty(previousTitle))
             {
-                selected = sortedModules.FirstOrDefault(module =>
+                selected = orderedAll.FirstOrDefault(module =>
                     string.Equals(module.Title, previousTitle, StringComparison.Ordinal));
             }
 
-            if (selected == null && sortedModules.Count > 0)
+            if (selected == null && orderedAll.Count > 0)
             {
-                selected = sortedModules[0];
+                selected = orderedAll[0];
             }
 
             _currentModule = selected;
             _currentModule?.OnEnable();
+        }
+
+        private void ApplyModuleOrdering()
+        {
+            var rawGroups = new Dictionary<string, List<ToolModule>>(StringComparer.Ordinal);
+            foreach (ToolModule module in _allModules)
+            {
+                if (!rawGroups.ContainsKey(module.Group))
+                {
+                    rawGroups[module.Group] = new List<ToolModule>();
+                }
+
+                rawGroups[module.Group].Add(module);
+            }
+
+            List<string> orderedGroupKeys = ToolsHubOrderSettings.SortGroups(rawGroups.Keys, GetGroupOrder);
+            var sorted = new Dictionary<string, List<ToolModule>>(StringComparer.Ordinal);
+            foreach (string key in orderedGroupKeys)
+            {
+                sorted[key] = ToolsHubOrderSettings.SortModules(key, rawGroups[key]);
+            }
+
+            _groupedModules = sorted;
         }
 
         private static int GetGroupOrder(string groupName)

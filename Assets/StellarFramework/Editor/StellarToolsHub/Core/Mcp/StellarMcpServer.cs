@@ -78,14 +78,11 @@ namespace StellarFramework.Editor
                 return;
             }
 
-            EditorApplication.delayCall += () =>
+            bool wasRunning = SessionState.GetBool(SessionWasRunningKey, false);
+            if (wasRunning || StellarMcpSettings.AutoStart)
             {
-                bool wasRunning = SessionState.GetBool(SessionWasRunningKey, false);
-                if (wasRunning || StellarMcpSettings.AutoStart)
-                {
-                    Start(StellarMcpSettings.PreferredPort);
-                }
-            };
+                Start(StellarMcpSettings.PreferredPort);
+            }
         }
 
         private static void OnBeforeAssemblyReload()
@@ -112,15 +109,11 @@ namespace StellarFramework.Editor
                 : StellarMcpSettings.PreferredPort;
 
             _lastError = string.Empty;
+            int totalSlots = StellarMcpSettings.MaxPort - StellarMcpSettings.MinPort + 1;
 
-            for (int offset = 0; offset < MaxPortProbeAttempts; offset++)
+            for (int i = 0; i < totalSlots; i++)
             {
-                int candidate = startPort + offset;
-                if (candidate > StellarMcpSettings.MaxPort)
-                {
-                    break;
-                }
-
+                int candidate = StellarMcpSettings.MinPort + ((startPort - StellarMcpSettings.MinPort + i) % totalSlots);
                 HttpListener listener = new HttpListener();
                 try
                 {
@@ -153,7 +146,12 @@ namespace StellarFramework.Editor
                 }
             }
 
-            Debug.LogWarning($"[StellarFramework MCP] Failed to start listener near port {startPort}: {_lastError}");
+            _lastError = ToolsHubLocalization.T(
+                "端口 {0}-{1} 均已被占用，Stellar MCP 启动失败。",
+                "All ports {0}-{1} are occupied. Failed to start Stellar MCP server.",
+                StellarMcpSettings.MinPort,
+                StellarMcpSettings.MaxPort);
+            Debug.LogError($"[StellarFramework MCP] {_lastError}");
             OnStateChanged?.Invoke();
             return false;
         }

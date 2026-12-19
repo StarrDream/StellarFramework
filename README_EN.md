@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/StarrDream/StellarFramework/releases"><img src="https://img.shields.io/badge/release-v2.1.0-38BDF8?style=flat-square" alt="Release" /></a>
+  <a href="https://github.com/StarrDream/StellarFramework/releases"><img src="https://img.shields.io/badge/release-v2.1.1-38BDF8?style=flat-square" alt="Release" /></a>
   <a href="https://unity.com/"><img src="https://img.shields.io/badge/Unity-2022.3%20LTS%2B-111827?style=flat-square&logo=unity" alt="Unity 2022.3 LTS+" /></a>
   <a href="#installation"><img src="https://img.shields.io/badge/UPM-Git%20URL%20Ready-6366F1?style=flat-square" alt="UPM Ready" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10B981?style=flat-square" alt="MIT License" /></a>
@@ -35,7 +35,7 @@ A modular C# game framework for **Unity 2022.3 LTS+**. It provides a lightweight
 Open `Window → Package Manager → + → Add package from git URL...` and enter:
 
 ```text
-https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework#v2.1.0
+https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework#v2.1.1
 ```
 
 - On first import into a project without `UniTask`, the Editor bootstrap automatically installs `UniTask`.
@@ -45,7 +45,7 @@ https://github.com/StarrDream/StellarFramework.git?path=/Assets/StellarFramework
 ### Importing / Removing the Sample (`Tank Arena`)
 
 1. Open `Window → Package Manager`, select **StellarFramework**, switch to the **Samples** tab, and click **Import** on **`Tank Arena (Framework Demo)`**.
-2. Open `Assets/Samples/StellarFramework/2.1.0/Tank Arena (Framework Demo)/Scene/FrameworkDemo.unity` and press **Play**.
+2. Open `Assets/Samples/StellarFramework/2.1.1/Tank Arena (Framework Demo)/Scene/FrameworkDemo.unity` and press **Play**.
 3. Delete `Assets/Samples/StellarFramework/` anytime to remove the sample cleanly.
 
 <details>
@@ -151,8 +151,8 @@ Use `StellarFramework → Tools Hub → New Project Setup` to scaffold a starter
 
 Open `StellarFramework → Tools Hub` (`Ctrl+Shift+T`):
 
-- **Modern Workbench**: Adapts to Unity Dark/Light skins with instant **中文 / EN** language switching across the ToolsHub shell and all built-in / Kit modules.
-- **Dedicated StellarFramework MCP Server**: Zero-dependency local Streamable HTTP MCP server (default `http://127.0.0.1:8095/mcp` + `/health`). Toggle the server, copy the endpoint URL, or switch Read-Only (`RO / RW`) mode directly from the topbar; configure tool groups (inspection, docs, MSV audit, scaffolding) and copy ready-to-paste configs for Antigravity, Cursor, Claude Code, and Codex in the **Stellar MCP Server** tab.
+- **Modern Workbench & Custom Ordering**: Adapts to Unity Dark/Light skins with instant **中文 / EN** language switching across the ToolsHub shell and all built-in / Kit modules, plus frequency-based default sorting and persistent user-customizable group/module ordering.
+- **Dedicated StellarFramework MCP Server**: Zero-dependency local Streamable HTTP MCP server (auto-probing ports `10010–10019` + `/health`). Unified with AI Skills in the **`AI & MCP Hub`** tab with one-click copy configs (Antigravity, Cursor, Claude Code, Codex), Read-Only (`RO / RW`) mode, and 23 tools covering both **Editor Kit workflows** (project/MSV scaffolding, `UIKitCodeGen`, `SingletonRegister`, `AssetsMap`, UPM install, MSV audit) and **Play Mode Runtime Kits** (`UIKit`, `AudioKit`, `TimeKit`, `SaveKit`, `SettingsKit` live snapshot & control).
 - **Auto-Check & UPM Self-Update**: Automatically checks GitHub Releases on startup (24h cooldown) and displays a compact banner when a new version is published—supporting one-click UPM updates, manual checks, and ignoring a specific release.
 - **Optional AI Skills**: Bundles `AGENTS.md`, 6 domain Skills, and 11 stdlib-only Python 3 inspection/audit scripts deployable to `.agents/skills/` from `Tools Hub → AI Skills Assistant`.
 
@@ -164,7 +164,7 @@ Open `StellarFramework → Tools Hub` (`Ctrl+Shift+T`):
 ## Community & Related Repositories
 
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md)
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and full test suites (source commit: [5892fab343cbe2cea0d9abf5a25991992470d28a](https://github.com/StarrDream/StellarFramework.Dev/commit/5892fab343cbe2cea0d9abf5a25991992470d28a))
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and full test suites (source commit: [38e44a5a78182d0fa2ded5a720170a367a69023c](https://github.com/StarrDream/StellarFramework.Dev/commit/38e44a5a78182d0fa2ded5a720170a367a69023c))
 - Inspiration: [QFramework](https://github.com/liangxiegame/QFramework)
 
 ## License

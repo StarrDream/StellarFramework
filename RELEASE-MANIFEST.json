@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "product": "StellarFramework",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "repository": "StarrDream/StellarFramework",
   "sourceRepository": "StarrDream/StellarFramework.Dev",
-  "sourceCommit": "5892fab343cbe2cea0d9abf5a25991992470d28a",
+  "sourceCommit": "38e44a5a78182d0fa2ded5a720170a367a69023c",
   "profile": "General",
   "domains": [],
   "profileIds": [

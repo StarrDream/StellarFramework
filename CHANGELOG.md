@@ -3,6 +3,19 @@
 All notable changes to **StellarFramework** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [2.1.1] - 2026-12-19
+
+### Added
+- **Expanded MCP Editor & Runtime Kit Tools (23 Tools Total)**: Added Editor Kit tools (`scaffold_project_bootstrap`, `generate_uikit_binding`, `generate_singleton_registry`, `generate_asset_map`, `install_optional_upm_package`) and Play Mode Runtime Kit tools (`set_play_mode`, `inspect_runtime_kits`, `invoke_runtime_kit` for live `UIKit`, `AudioKit`, `TimeKit`, `SaveKit`, and `SettingsKit` inspection & control).
+- **Custom ToolsHub Module Ordering**: Added frequency-based default module priority and a sidebar **Reorder / 排序** mode allowing users to reorder both groups and modules with local persistence (`EditorPrefs`) and one-click reset.
+
+### Changed
+- **MCP Port Range `10010–10019`**: StellarFramework MCP now starts at port `10010` and auto-increments up to `10019` (10 ports) when occupied, reporting an explicit error if all 10 ports are in use.
+- **Consolidated ToolsHub Navigation**: Merged `Stellar MCP` + `AI Skills` into one unified **`AI & MCP 助手 / AI & MCP Hub`** two-tab page, and merged `Quick Start` + `New Project Setup` into one unified **`Quick Start`** two-tab page.
+
+### Fixed
+- **Settings Gear Icon Glyph (`□`)**: Replaced Unicode symbol characters in the ToolsHub topbar & drawer with native Unity Editor icons (`d_SettingsIcon`, `d_Refresh`) and clean ASCII fallbacks to eliminate missing-glyph tofu boxes.
+
 ## [2.1.0] - 2026-12-19
 
 ### Added
