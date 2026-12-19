@@ -65,7 +65,9 @@ namespace StellarFramework.Editor
         private const string GraphicsSettingsAssetPath = "ProjectSettings/GraphicsSettings.asset";
 
         public override string Icon => "d_PreMatCube";
-        public override string Description => "可视化的 AB 包依赖分析、冗余检测与构建工具。";
+        public override string Description => L(
+            "可视化的 AB 包依赖分析、冗余检测与构建工具。",
+            "Visual AssetBundle dependency analyzer, redundancy checker, and build tool.");
 
         public override void OnEnable()
         {
@@ -91,27 +93,32 @@ namespace StellarFramework.Editor
                 GUILayout.FlexibleSpace();
                 GUI.enabled = !_isBuilding;
 
-                if (GUILayout.Button("应用规则 & 生成代码", EditorStyles.toolbarButton, GUILayout.Width(140)))
+                if (GUILayout.Button(L("应用规则 & 生成代码", "Apply Rules & Gen Code"), EditorStyles.toolbarButton, GUILayout.Width(155)))
                 {
                     ApplyRulesAndAnalyze(true);
                 }
 
                 GUILayout.Space(10);
 
-                if (GUILayout.Button("清理产物", EditorStyles.toolbarButton, GUILayout.Width(70)))
+                if (GUILayout.Button(L("清理产物", "Clean Output"), EditorStyles.toolbarButton, GUILayout.Width(90)))
                 {
-                    if (EditorUtility.DisplayDialog("清理确认", "确定要删除当前平台的所有 AssetBundle 构建产物吗？\n\n这将导致下次构建变成全量构建（较慢）。", "确定清理", "取消"))
+                    if (EditorUtility.DisplayDialog(
+                        L("清理确认", "Confirm Clean"),
+                        L("确定要删除当前平台的所有 AssetBundle 构建产物吗？\n\n这将导致下次构建变成全量构建（较慢）。",
+                          "Delete all AssetBundle build outputs for the current platform?\n\nThe next build will be a slower full rebuild."),
+                        L("确定清理", "Clean"),
+                        L("取消", "Cancel")))
                     {
                         ClearAssetBundles();
                     }
                 }
 
-                if (GUILayout.Button("强制重构", EditorStyles.toolbarButton, GUILayout.Width(70)))
+                if (GUILayout.Button(L("强制重构", "Force Rebuild"), EditorStyles.toolbarButton, GUILayout.Width(95)))
                 {
                     ForceRebuild();
                 }
 
-                if (GUILayout.Button("增量构建", EditorStyles.toolbarButton, GUILayout.Width(70)))
+                if (GUILayout.Button(L("增量构建", "Build"), EditorStyles.toolbarButton, GUILayout.Width(75)))
                 {
                     BuildBundles();
                 }
@@ -129,28 +136,31 @@ namespace StellarFramework.Editor
 
         private void DrawInitializationGate(AssetBundleWorkspaceStatus status)
         {
-            Section("初始化AB");
+            Section(L("初始化AB", "Initialize AssetBundle"));
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 EditorGUILayout.HelpBox(
-                    "第一次使用 AssetBundle 工作流时，先初始化一次 AB 工作区。这个步骤会补齐 ResKit 的 AB 示例资源、默认规则、AssetMap 以及 StreamingAssets/AssetBundles 输出目录。初始化完成后，才会进入完整的 AB 构建面板。",
+                    L("第一次使用 AssetBundle 工作流时，先初始化一次 AB 工作区。这个步骤会补齐 ResKit 的 AB 示例资源、默认规则、AssetMap 以及 StreamingAssets/AssetBundles 输出目录。初始化完成后，才会进入完整的 AB 构建面板。",
+                      "Initialize the AssetBundle workspace before first use. This creates the ResKit sample asset, default rule, AssetMap, and StreamingAssets/AssetBundles output directory. Once initialized, the full AssetBundle builder panel will unlock."),
                     MessageType.Info);
 
                 if (status.MissingItems.Count > 0)
                 {
-                    EditorGUILayout.HelpBox("当前缺少：\n- " + string.Join("\n- ", status.MissingItems), MessageType.Warning);
+                    EditorGUILayout.HelpBox(
+                        L("当前缺少：\n- {0}", "Currently missing:\n- {0}", string.Join("\n- ", status.MissingItems)),
+                        MessageType.Warning);
                 }
 
                 using (new GUILayout.HorizontalScope())
                 {
-                    if (PrimaryButton("初始化AB", GUILayout.Height(34)))
+                    if (PrimaryButton(L("初始化AB", "Initialize AssetBundle"), GUILayout.Height(34)))
                     {
                         if (TryInitializeWorkspace(out List<string> messages, out List<string> errors))
                         {
                             _initializationMessages.Clear();
                             _initializationMessages.AddRange(messages);
                             _initializationErrors.Clear();
-                            Window?.ShowNotification(new GUIContent("AB 初始化完成"));
+                            Window?.ShowNotification(new GUIContent(L("AB 初始化完成", "AssetBundle workspace initialized")));
                         }
                         else
                         {
@@ -158,13 +168,13 @@ namespace StellarFramework.Editor
                             _initializationMessages.AddRange(messages);
                             _initializationErrors.Clear();
                             _initializationErrors.AddRange(errors);
-                            Window?.ShowNotification(new GUIContent("AB 初始化失败"));
+                            Window?.ShowNotification(new GUIContent(L("AB 初始化失败", "AssetBundle initialization failed")));
                         }
 
                         GUI.FocusControl(null);
                     }
 
-                    if (GUILayout.Button("刷新状态", GUILayout.Height(30)))
+                    if (GUILayout.Button(L("刷新状态", "Refresh Status"), GUILayout.Height(30)))
                     {
                         LoadRules();
                         GUI.FocusControl(null);
@@ -174,7 +184,7 @@ namespace StellarFramework.Editor
 
             if (_initializationMessages.Count > 0 || _initializationErrors.Count > 0)
             {
-                Section("最近结果");
+                Section(L("最近结果", "Last Result"));
                 using (new GUILayout.VerticalScope(EditorStyles.helpBox))
                 {
                     foreach (string message in _initializationMessages)
@@ -195,11 +205,11 @@ namespace StellarFramework.Editor
             using (new GUILayout.VerticalScope("box", GUILayout.Width(280), GUILayout.ExpandHeight(true)))
             {
                 var dropRect = GUILayoutUtility.GetRect(0, 60, GUILayout.ExpandWidth(true));
-                GUI.Box(dropRect, "拖拽 [文件夹] 或 [文件] 到此处\n添加打包规则", "HelpBox");
+                GUI.Box(dropRect, L("拖拽 [文件夹] 或 [文件] 到此处\n添加打包规则", "Drag [Folder] or [File] here\nto add a bundle rule"), "HelpBox");
                 HandleDragDrop(dropRect);
 
                 GUILayout.Space(5);
-                GUILayout.Label($"打包规则列表 ({_rules.Count})", EditorStyles.boldLabel);
+                GUILayout.Label(L("打包规则列表 ({0})", "Bundle Rules ({0})", _rules.Count), EditorStyles.boldLabel);
 
                 _leftScroll = EditorGUILayout.BeginScrollView(_leftScroll);
                 int indexToDelete = -1;
@@ -253,11 +263,11 @@ namespace StellarFramework.Editor
             {
                 if (_selectedRule == null)
                 {
-                    GUILayout.Label("请选择左侧规则查看详情", EditorStyles.centeredGreyMiniLabel);
+                    GUILayout.Label(L("请选择左侧规则查看详情", "Select a rule on the left to inspect"), EditorStyles.centeredGreyMiniLabel);
                     return;
                 }
 
-                GUILayout.Label("规则详情", EditorStyles.boldLabel);
+                GUILayout.Label(L("规则详情", "Rule Details"), EditorStyles.boldLabel);
                 GUILayout.Space(5);
 
                 EditorGUILayout.BeginHorizontal();
@@ -272,12 +282,12 @@ namespace StellarFramework.Editor
                 EditorGUILayout.EndHorizontal();
 
                 EditorGUILayout.BeginHorizontal();
-                GUILayout.Label("源路径:", GUILayout.Width(100));
+                GUILayout.Label(L("源路径:", "Source Path:"), GUILayout.Width(100));
                 EditorGUILayout.SelectableLabel(_selectedRule.path, EditorStyles.textField, GUILayout.Height(18));
                 EditorGUILayout.EndHorizontal();
 
                 GUILayout.Space(10);
-                GUILayout.Label($"包含资源 ({_selectedRule.includedAssets.Count})", EditorStyles.boldLabel);
+                GUILayout.Label(L("包含资源 ({0})", "Included Assets ({0})", _selectedRule.includedAssets.Count), EditorStyles.boldLabel);
                 _rightScroll = EditorGUILayout.BeginScrollView(_rightScroll);
                 foreach (var asset in _selectedRule.includedAssets)
                 {
@@ -355,12 +365,12 @@ namespace StellarFramework.Editor
 
             if (!status.HasDefaultRule)
             {
-                status.MissingItems.Add("默认 AB 规则");
+                status.MissingItems.Add(L("默认 AB 规则", "Default AssetBundle rule"));
             }
 
             if (!status.HasSampleAsset)
             {
-                status.MissingItems.Add("AssetBundle 工具验证资源");
+                status.MissingItems.Add(L("AssetBundle 工具验证资源", "AssetBundle sample verification asset"));
             }
 
             if (!status.HasAssetMap)
@@ -370,12 +380,12 @@ namespace StellarFramework.Editor
 
             if (!status.HasOutputDirectory)
             {
-                status.MissingItems.Add("StreamingAssets/AssetBundles 输出目录");
+                status.MissingItems.Add(L("StreamingAssets/AssetBundles 输出目录", "StreamingAssets/AssetBundles output directory"));
             }
 
             if (!status.HasManifestBundle)
             {
-                status.MissingItems.Add("当前平台 AssetBundle Manifest");
+                status.MissingItems.Add(L("当前平台 AssetBundle Manifest", "Current platform AssetBundle manifest"));
             }
 
             return status;
@@ -395,7 +405,7 @@ namespace StellarFramework.Editor
                 ApplyRulesAndAnalyze(true);
                 if (!BuildBundles(revealInFinder: false, showDialogOnFailure: false))
                 {
-                    errors.Add("默认 AssetBundle 构建失败，请检查 Console 中的 BuildPipeline 报错。");
+                    errors.Add(L("默认 AssetBundle 构建失败，请检查 Console 中的 BuildPipeline 报错。", "Default AssetBundle build failed. Check Console for BuildPipeline errors."));
                     return false;
                 }
 
@@ -404,12 +414,12 @@ namespace StellarFramework.Editor
                 AssetBundleWorkspaceStatus status = EvaluateWorkspaceStatus();
                 if (!status.IsReady)
                 {
-                    errors.Add("初始化AB后仍有未满足项： " + string.Join(", ", status.MissingItems));
+                    errors.Add(L("初始化AB后仍有未满足项：{0}", "Missing items remain after initialization: {0}", string.Join(", ", status.MissingItems)));
                     return false;
                 }
 
-                messages.Add("已生成或刷新 AssetMap。");
-                messages.Add("已构建默认 AssetBundle 和当前平台 Manifest。");
+                messages.Add(L("已生成或刷新 AssetMap。", "AssetMap generated or refreshed."));
+                messages.Add(L("已构建默认 AssetBundle 和当前平台 Manifest。", "Default AssetBundle and platform manifest built."));
                 return true;
             }
             catch (Exception exception)
@@ -425,7 +435,7 @@ namespace StellarFramework.Editor
             if (File.Exists(absoluteAssetPath))
             {
                 EnsureDefaultSampleAssetMaterial(messages);
-                messages.Add("已检测到 AB 工具验证资源 TestCapsule_AB.prefab。");
+                messages.Add(L("已检测到 AB 工具验证资源 TestCapsule_AB.prefab。", "Detected sample verification asset TestCapsule_AB.prefab."));
                 return;
             }
 
@@ -439,7 +449,7 @@ namespace StellarFramework.Editor
             PrefabUtility.SaveAsPrefabAsset(capsule, DefaultSampleAssetPath);
             UnityEngine.Object.DestroyImmediate(capsule);
             AssetDatabase.ImportAsset(DefaultSampleAssetPath, ImportAssetOptions.ForceUpdate);
-            messages.Add("已补齐 AB 工具验证资源 TestCapsule_AB.prefab。");
+            messages.Add(L("已补齐 AB 工具验证资源 TestCapsule_AB.prefab。", "Created sample verification asset TestCapsule_AB.prefab."));
         }
 
         private void EnsureDefaultSampleAssetMaterial(List<string> messages)
@@ -461,7 +471,7 @@ namespace StellarFramework.Editor
                 if (ApplyDefaultSampleMaterial(instance))
                 {
                     PrefabUtility.SaveAsPrefabAsset(instance, DefaultSampleAssetPath);
-                    messages.Add("已按当前渲染管线刷新 AB 工具验证材质。");
+                    messages.Add(L("已按当前渲染管线刷新 AB 工具验证材质。", "Updated sample verification material for the active render pipeline."));
                 }
             }
             finally
@@ -556,13 +566,13 @@ namespace StellarFramework.Editor
             string outputDirectory = ToAbsoluteProjectPath(GetCurrentAssetBundleOutputPath());
             if (Directory.Exists(outputDirectory))
             {
-                messages.Add("已检测到 StreamingAssets/AssetBundles 输出目录。");
+                messages.Add(L("已检测到 StreamingAssets/AssetBundles 输出目录。", "Detected StreamingAssets/AssetBundles output directory."));
                 return;
             }
 
             Directory.CreateDirectory(outputDirectory);
             AssetDatabase.Refresh();
-            messages.Add("已创建 StreamingAssets/AssetBundles 输出目录。");
+            messages.Add(L("已创建 StreamingAssets/AssetBundles 输出目录。", "Created StreamingAssets/AssetBundles output directory."));
         }
 
         private void EnsureDefaultRule(List<string> messages)
@@ -573,7 +583,7 @@ namespace StellarFramework.Editor
                 string.Equals(rule.path, DefaultSampleFolderPath, StringComparison.Ordinal));
             if (existingRule != null)
             {
-                messages.Add("已检测到默认 AB 规则。");
+                messages.Add(L("已检测到默认 AB 规则。", "Detected default AssetBundle rule."));
                 return;
             }
 
@@ -584,7 +594,7 @@ namespace StellarFramework.Editor
                 isFolder = true
             });
             _hasUnappliedChanges = true;
-            messages.Add("已创建默认 AB 规则。");
+            messages.Add(L("已创建默认 AB 规则。", "Created default AssetBundle rule."));
         }
 
         private void ApplyRulesAndAnalyze(bool generateCode = true)
@@ -592,7 +602,7 @@ namespace StellarFramework.Editor
             _isBuilding = true;
             try
             {
-                EditorUtility.DisplayProgressBar("AssetBundle", "正在分析依赖...", 0.2f);
+                EditorUtility.DisplayProgressBar("AssetBundle", L("正在分析依赖...", "Analyzing dependencies..."), 0.2f);
                 var allAssetPaths = new Dictionary<string, string>();
 
                 foreach (var rule in _rules)
@@ -644,7 +654,7 @@ namespace StellarFramework.Editor
                     Debug.LogWarning("[ABTool] " + warning);
                 }
 
-                EditorUtility.DisplayProgressBar("AssetBundle", "正在标记资源...", 0.5f);
+                EditorUtility.DisplayProgressBar("AssetBundle", L("正在标记资源...", "Assigning AssetBundle labels..."), 0.5f);
 
                 var oldNames = AssetDatabase.GetAllAssetBundleNames();
                 foreach (var name in oldNames) AssetDatabase.RemoveAssetBundleName(name, true);
@@ -665,7 +675,7 @@ namespace StellarFramework.Editor
                 _hasUnappliedChanges = false;
                 if (generateCode)
                 {
-                    Window?.ShowNotification(new GUIContent("规则应用成功！"));
+                    Window?.ShowNotification(new GUIContent(L("规则应用成功！", "Rules applied successfully!")));
                 }
             }
             catch (Exception e)
@@ -881,7 +891,11 @@ namespace StellarFramework.Editor
                     return false;
                 }
 
-                bool autoApply = EditorUtility.DisplayDialog("提示", "当前没有任何资源被标记，是否重新扫描规则？", "扫描并构建", "取消");
+                bool autoApply = EditorUtility.DisplayDialog(
+                    L("提示", "Notice"),
+                    L("当前没有任何资源被标记，是否重新扫描规则？", "No assets are currently marked. Re-scan rules and build?"),
+                    L("扫描并构建", "Scan & Build"),
+                    L("取消", "Cancel"));
                 if (autoApply) ApplyRulesAndAnalyze(false);
                 else return false;
             }
@@ -910,14 +924,18 @@ namespace StellarFramework.Editor
                     EditorUtility.RevealInFinder(outPath);
                 }
 
-                Window?.ShowNotification(new GUIContent("构建成功！"));
+                Window?.ShowNotification(new GUIContent(L("构建成功！", "Build succeeded!")));
                 return true;
             }
 
             Debug.LogError("[ABTool] 构建失败！请检查 Console 报错。");
             if (showDialogOnFailure)
             {
-                EditorUtility.DisplayDialog("构建失败", "BuildPipeline 返回 null。\n请检查控制台是否有 Shader 编译错误或资源引用丢失。", "确定");
+                EditorUtility.DisplayDialog(
+                    L("构建失败", "Build Failed"),
+                    L("BuildPipeline 返回 null。\n请检查控制台是否有 Shader 编译错误或资源引用丢失。",
+                      "BuildPipeline returned null.\nCheck the Console for shader compilation errors or missing asset references."),
+                    L("确定", "OK"));
             }
 
             return false;

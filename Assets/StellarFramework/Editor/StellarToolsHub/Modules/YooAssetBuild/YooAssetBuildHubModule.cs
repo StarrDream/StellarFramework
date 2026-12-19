@@ -17,8 +17,16 @@ namespace StellarFramework.Editor.ResourceBuild
             BuildTarget.StandaloneWindows64, BuildTarget.Android, BuildTarget.iOS,
             BuildTarget.WebGL, BuildTarget.StandaloneOSX, BuildTarget.StandaloneLinux64
         };
-        private static readonly List<string> TargetLabels = new List<string>
-        { "Windows（64 位）", "Android", "iOS", "WebGL", "macOS", "Linux（64 位）" };
+        private static List<string> GetTargetLabels() => new List<string>
+        {
+            L("Windows（64 位）", "Windows (64-bit)"),
+            "Android",
+            "iOS",
+            "WebGL",
+            "macOS",
+            L("Linux（64 位）", "Linux (64-bit)")
+        };
+        private static string EmptyPackageLabel => L("（尚无资源包）", "(No packages yet)");
         private string PrefsKey => "StellarFramework.ResourceBuild." + Application.dataPath;
         private YooAssetResourceBuildRequest _request = new YooAssetResourceBuildRequest();
         private YooAssetResourceBuildResult _result;
@@ -32,10 +40,13 @@ namespace StellarFramework.Editor.ResourceBuild
         private HelpBox _validation;
         private Button _build;
         private Button _openOutput;
+        private bool _hasPackages;
         private bool _queued;
         private bool _wasBusy;
 
-        public override string Description => "选择资源包、平台和版本，构建本地 YooAsset 资源并查看产物。";
+        public override string Description => L(
+            "选择资源包、平台和版本，构建本地 YooAsset 资源并查看产物。",
+            "Select a package, platform, and version to build local YooAsset bundles and inspect output.");
         public override string Icon => "d_PreMatCube";
 
         [MenuItem("Tools/StellarFramework/资源构建/YooAsset")]
@@ -61,61 +72,84 @@ namespace StellarFramework.Editor.ResourceBuild
             root.style.paddingLeft = root.style.paddingRight = 12;
             root.style.paddingBottom = 16;
             root.style.maxWidth = 1120;
-            var intro = Card("构建资源包", "使用项目现有的 YooAsset 采集配置。完成后可将资源产物用于 ResKit 的加载或内容更新。");
+            var intro = Card(
+                L("构建资源包", "Build Resource Package"),
+                L("使用项目现有的 YooAsset 采集配置。完成后可将资源产物用于 ResKit 的加载或内容更新。",
+                  "Uses the project's existing YooAsset collector settings. Built artifacts can be used by ResKit for loading or content updates."));
             root.Add(intro);
-            _form = Card("构建设置", "按顺序确认资源包、目标平台和版本。");
+            _form = Card(
+                L("构建设置", "Build Settings"),
+                L("按顺序确认资源包、目标平台和版本。", "Confirm package, target platform, and version in order."));
             root.Add(_form);
-            _packages = new DropdownField("资源包", new List<string> { "（尚无资源包）" }, 0) { name = "resource-package" };
-            _packages.RegisterValueChangedCallback(evt => { _request.PackageName = evt.newValue == "（尚无资源包）" ? "" : evt.newValue; Changed(); });
+            _packages = new DropdownField(L("资源包", "Package"), new List<string> { EmptyPackageLabel }, 0) { name = "resource-package" };
+            _packages.RegisterValueChangedCallback(evt => { _request.PackageName = _hasPackages ? evt.newValue : ""; Changed(); });
             _form.Add(_packages);
             _packageSummary = Hint("");
             _form.Add(_packageSummary);
             var collectorActions = new VisualElement();
             collectorActions.style.flexDirection = FlexDirection.Row;
-            collectorActions.Add(new Button(() => EditorApplication.ExecuteMenuItem("YooAsset/AssetBundle Collector")) { text = "配置采集规则" });
-            collectorActions.Add(new Button(RefreshPackages) { text = "刷新资源包" });
+            collectorActions.Add(new Button(() => EditorApplication.ExecuteMenuItem("YooAsset/AssetBundle Collector")) { text = L("配置采集规则", "Configure Collector") });
+            collectorActions.Add(new Button(RefreshPackages) { text = L("刷新资源包", "Refresh Packages") });
             _form.Add(collectorActions);
             int targetIndex = Math.Max(0, Array.IndexOf(Targets, _request.Target));
             _request.Target = Targets[targetIndex];
-            var platform = new DropdownField("目标平台", TargetLabels, targetIndex) { name = "resource-platform" };
-            platform.RegisterValueChangedCallback(evt => { _request.Target = Targets[TargetLabels.IndexOf(evt.newValue)]; Changed(); });
+            var platform = new DropdownField(L("目标平台", "Target Platform"), GetTargetLabels(), targetIndex) { name = "resource-platform" };
+            platform.RegisterValueChangedCallback(_ =>
+            {
+                if (platform.index >= 0 && platform.index < Targets.Length)
+                {
+                    _request.Target = Targets[platform.index];
+                    Changed();
+                }
+            });
             _form.Add(platform);
-            var version = new TextField("资源版本") { value = _request.Version, name = "resource-version", isDelayed = true };
+            var version = new TextField(L("资源版本", "Package Version")) { value = _request.Version, name = "resource-version", isDelayed = true };
             version.RegisterValueChangedCallback(evt => { _request.Version = evt.newValue; Changed(); });
             _form.Add(version);
-            _form.Add(Hint("版本区分同一资源包的不同内容，例如 1.0.0、1.0.1。已有版本不会被覆盖。"));
+            _form.Add(Hint(L(
+                "版本区分同一资源包的不同内容，例如 1.0.0、1.0.1。已有版本不会被覆盖。",
+                "Version identifies content revisions of the same package, e.g. 1.0.0 or 1.0.1. Existing versions are not overwritten.")));
             var outputRow = new VisualElement();
             outputRow.style.flexDirection = FlexDirection.Row;
-            var output = new TextField("输出目录") { value = _request.OutputRoot, name = "resource-output-root", isDelayed = true };
+            var output = new TextField(L("输出目录", "Output Directory")) { value = _request.OutputRoot, name = "resource-output-root", isDelayed = true };
             output.style.flexGrow = 1;
             output.RegisterValueChangedCallback(evt => { _request.OutputRoot = evt.newValue; Changed(); });
             outputRow.Add(output);
             outputRow.Add(new Button(() =>
             {
-                string selected = EditorUtility.OpenFolderPanel("选择资源构建输出目录", Directory.GetParent(Application.dataPath).FullName, "");
+                string selected = EditorUtility.OpenFolderPanel(
+                    L("选择资源构建输出目录", "Select Resource Build Output Directory"),
+                    Directory.GetParent(Application.dataPath).FullName,
+                    "");
                 if (!string.IsNullOrEmpty(selected)) output.value = selected;
-            }) { text = "选择…" });
+            }) { text = L("选择…", "Browse...") });
             _form.Add(outputRow);
-            var advanced = new Foldout { text = "高级设置", value = false };
-            var compression = new DropdownField("压缩方式", new List<string> { "LZ4（推荐）", "LZMA", "不压缩" },
+            var advanced = new Foldout { text = L("高级设置", "Advanced Settings"), value = false };
+            var compression = new DropdownField(
+                L("压缩方式", "Compression"),
+                new List<string> { L("LZ4（推荐）", "LZ4 (Recommended)"), "LZMA", L("不压缩", "Uncompressed") },
                 _request.Compression == YooAsset.Editor.ECompressOption.LZMA ? 1 : _request.Compression == YooAsset.Editor.ECompressOption.Uncompressed ? 2 : 0);
-            compression.RegisterValueChangedCallback(evt =>
+            compression.RegisterValueChangedCallback(_ =>
             {
-                _request.Compression = evt.newValue == "LZMA" ? YooAsset.Editor.ECompressOption.LZMA :
-                    evt.newValue == "不压缩" ? YooAsset.Editor.ECompressOption.Uncompressed : YooAsset.Editor.ECompressOption.LZ4;
+                _request.Compression = compression.index == 1 ? YooAsset.Editor.ECompressOption.LZMA :
+                    compression.index == 2 ? YooAsset.Editor.ECompressOption.Uncompressed : YooAsset.Editor.ECompressOption.LZ4;
                 Changed();
             });
             advanced.Add(compression);
-            advanced.Add(Hint("采用 YooAsset BuiltinBuildPipeline，保留构建缓存并校验产物。此页面仅生成本地资源，不修改 StreamingAssets。加密、内置资源拷贝和其他管线请使用 YooAsset 原生构建器。"));
-            advanced.Add(new Button(() => EditorApplication.ExecuteMenuItem("YooAsset/AssetBundle Builder")) { text = "打开 YooAsset 原生构建器" });
+            advanced.Add(Hint(L(
+                "采用 YooAsset BuiltinBuildPipeline，保留构建缓存并校验产物。此页面仅生成本地资源，不修改 StreamingAssets。加密、内置资源拷贝和其他管线请使用 YooAsset 原生构建器。",
+                "Uses YooAsset BuiltinBuildPipeline, preserves build cache, and validates output. Generates local artifacts only without modifying StreamingAssets. Use YooAsset's native Builder for encryption, built-in copy, or other pipelines.")));
+            advanced.Add(new Button(() => EditorApplication.ExecuteMenuItem("YooAsset/AssetBundle Builder")) { text = L("打开 YooAsset 原生构建器", "Open YooAsset Native Builder") });
             _form.Add(advanced);
-            var actions = Card("确认并构建", "最终目录按平台 / 资源包 / 版本组织。");
+            var actions = Card(
+                L("确认并构建", "Confirm & Build"),
+                L("最终目录按平台 / 资源包 / 版本组织。", "Final output is organized by Platform / Package / Version."));
             _outputPreview = Hint("");
             _outputPreview.name = "resource-output-preview";
             actions.Add(_outputPreview);
             _validation = new HelpBox("", HelpBoxMessageType.Info);
             actions.Add(_validation);
-            _build = new Button(QueueBuild) { text = "开始构建资源", name = "resource-build-button" };
+            _build = new Button(QueueBuild) { text = L("开始构建资源", "Build Resources"), name = "resource-build-button" };
             _build.style.height = 38;
             _build.style.marginTop = 8;
             _build.style.backgroundColor = new Color(0.16f, 0.42f, 0.8f);
@@ -123,14 +157,16 @@ namespace StellarFramework.Editor.ResourceBuild
             _build.style.unityFontStyleAndWeight = FontStyle.Bold;
             actions.Add(_build);
             root.Add(actions);
-            var results = Card("上次构建", "结果保存在当前项目的本机编辑器设置中。");
+            var results = Card(
+                L("上次构建", "Last Build"),
+                L("结果保存在当前项目的本机编辑器设置中。", "Results are stored in local editor preferences for this project."));
             _resultSummary = Hint("");
             results.Add(_resultSummary);
-            _resultPath = new TextField("产物目录") { isReadOnly = true, name = "resource-result-path" };
+            _resultPath = new TextField(L("产物目录", "Output Directory")) { isReadOnly = true, name = "resource-result-path" };
             results.Add(_resultPath);
-            _openOutput = new Button(() => { if (_result != null && Directory.Exists(_result.OutputDirectory)) EditorUtility.RevealInFinder(_result.OutputDirectory); }) { text = "打开产物目录" };
+            _openOutput = new Button(() => { if (_result != null && Directory.Exists(_result.OutputDirectory)) EditorUtility.RevealInFinder(_result.OutputDirectory); }) { text = L("打开产物目录", "Reveal Output") };
             results.Add(_openOutput);
-            _diagnostics = new TextField("错误详情") { isReadOnly = true, multiline = true, name = "resource-build-diagnostics" };
+            _diagnostics = new TextField(L("错误详情", "Error Details")) { isReadOnly = true, multiline = true, name = "resource-build-diagnostics" };
             results.Add(_diagnostics);
             root.Add(results);
             RefreshPackages();
@@ -152,13 +188,16 @@ namespace StellarFramework.Editor.ResourceBuild
             {
                 var setting = YooAssetResourceBuilder.FindCollectorSetting();
                 List<string> names = setting?.Packages?.Where(package => package != null).Select(package => package.PackageName).ToList() ?? new List<string>();
-                _packages.choices = names.Count > 0 ? names : new List<string> { "（尚无资源包）" };
+                _hasPackages = names.Count > 0;
+                _packages.choices = _hasPackages ? names : new List<string> { EmptyPackageLabel };
                 if (!names.Contains(_request.PackageName)) _request.PackageName = names.FirstOrDefault() ?? "";
-                _packages.SetValueWithoutNotify(names.Count > 0 ? _request.PackageName : "（尚无资源包）");
+                _packages.SetValueWithoutNotify(_hasPackages ? _request.PackageName : EmptyPackageLabel);
                 var selected = setting?.Packages?.FirstOrDefault(package => package != null && package.PackageName == _request.PackageName);
                 int groups = selected?.Groups?.Count ?? 0;
                 int collectors = selected?.Groups?.Where(group => group?.Collectors != null).Sum(group => group.Collectors.Count) ?? 0;
-                _packageSummary.text = selected == null ? "打开采集规则，创建资源包并添加资源目录后保存。" : $"{groups} 个分组 · {collectors} 个采集项";
+                _packageSummary.text = selected == null
+                    ? L("打开采集规则，创建资源包并添加资源目录后保存。", "Open the Collector, create a package, add asset folders, and save.")
+                    : L("{0} 个分组 · {1} 个采集项", "{0} groups · {1} collectors", groups, collectors);
             }
             catch (Exception exception) { _packageSummary.text = exception.Message; }
             Changed();
@@ -170,12 +209,14 @@ namespace StellarFramework.Editor.ResourceBuild
             bool busy = IsEditorBusy();
             _wasBusy = busy;
             _form.SetEnabled(!busy);
-            string issue = busy ? "正在处理，请等待完成。YooAsset 的构建阶段进度会显示在 Unity 进度窗口。" : YooAssetResourceBuilder.Validate(_request);
-            _validation.text = string.IsNullOrEmpty(issue) ? "设置已就绪，可以开始构建。" : issue;
+            string issue = busy
+                ? L("正在处理，请等待完成。YooAsset 的构建阶段进度会显示在 Unity 进度窗口。", "Busy, please wait. YooAsset build stage progress is shown in Unity's progress window.")
+                : YooAssetResourceBuilder.Validate(_request);
+            _validation.text = string.IsNullOrEmpty(issue) ? L("设置已就绪，可以开始构建。", "Settings are ready. You can start building.") : issue;
             _validation.messageType = string.IsNullOrEmpty(issue) || busy ? HelpBoxMessageType.Info : HelpBoxMessageType.Warning;
             _build.SetEnabled(!busy && string.IsNullOrEmpty(issue));
             try { _outputPreview.text = YooAssetResourceBuilder.GetOutputDirectory(_request); }
-            catch { _outputPreview.text = "填写有效的资源包、版本和输出目录后显示完整路径。"; }
+            catch { _outputPreview.text = L("填写有效的资源包、版本和输出目录后显示完整路径。", "Enter a valid package, version, and output directory to preview the full path."); }
         }
 
         private bool IsEditorBusy() => _queued || YooAssetResourceBuilder.IsBuilding || EditorApplication.isCompiling || EditorApplication.isUpdating ||
@@ -186,7 +227,7 @@ namespace StellarFramework.Editor.ResourceBuild
             if (_queued || YooAssetResourceBuilder.IsBuilding) return;
             var snapshot = JsonUtility.FromJson<YooAssetResourceBuildRequest>(JsonUtility.ToJson(_request));
             _queued = true;
-            _build.text = "正在构建…";
+            _build.text = L("正在构建…", "Building...");
             RefreshValidation();
             EditorApplication.delayCall += () =>
             {
@@ -200,7 +241,7 @@ namespace StellarFramework.Editor.ResourceBuild
                 finally
                 {
                     _queued = false;
-                    _build.text = "开始构建资源";
+                    _build.text = L("开始构建资源", "Build Resources");
                     RefreshResult();
                     RefreshValidation();
                 }
@@ -209,8 +250,13 @@ namespace StellarFramework.Editor.ResourceBuild
 
         private void RefreshResult()
         {
-            _resultSummary.text = _result == null ? "尚未构建。" : _result.Success ?
-                $"构建成功 · {_result.BundleCount} 个 Bundle · {EditorUtility.FormatBytes(_result.TotalBytes)} · {_result.ElapsedSeconds:F1} 秒" : "构建失败，请查看下方错误详情。";
+            _resultSummary.text = _result == null
+                ? L("尚未构建。", "No builds yet.")
+                : _result.Success
+                    ? L("构建成功 · {0} 个 Bundle · {1} · {2:F1} 秒",
+                        "Build succeeded · {0} bundles · {1} · {2:F1}s",
+                        _result.BundleCount, EditorUtility.FormatBytes(_result.TotalBytes), _result.ElapsedSeconds)
+                    : L("构建失败，请查看下方错误详情。", "Build failed. See error details below.");
             _resultPath.SetValueWithoutNotify(_result?.OutputDirectory ?? "");
             _openOutput.SetEnabled(_result?.Success == true && Directory.Exists(_result.OutputDirectory));
             _diagnostics.SetValueWithoutNotify(_result?.Error ?? "");

@@ -37,7 +37,9 @@ namespace StellarFramework.Editor.SaveKitTools
         private int HexPageSize => SaveKit.Options == null ? DefaultHexPageBytes : SaveKit.Options.MaxHexPageBytes;
 
         public override string Icon => "d_SaveAs";
-        public override string Description => "安全查看、验证和恢复 SaveKit 存档；外部存档默认只读，不会直接修改玩家原文件。";
+        public override string Description => L(
+            "安全查看、验证和恢复 SaveKit 存档；外部存档默认只读，不会直接修改玩家原文件。",
+            "Safely inspect, validate, and restore SaveKit saves; external saves open read-only without modifying the original player file.");
 
         public override void OnEnable()
         {
@@ -65,22 +67,30 @@ namespace StellarFramework.Editor.SaveKitTools
             using (new GUILayout.HorizontalScope(EditorStyles.toolbar))
             {
                 _tab = (Tab)GUILayout.Toolbar((int)_tab,
-                    new[] { "Slots", "Inspector", "Migration", "Profiler", "Diagnostics" }, EditorStyles.toolbarButton);
-                if (GUILayout.Button("刷新", EditorStyles.toolbarButton, GUILayout.Width(54))) RefreshSlots();
+                    new[]
+                    {
+                        L("存档槽位", "Slots"),
+                        L("检查器", "Inspector"),
+                        L("迁移", "Migration"),
+                        L("性能分析", "Profiler"),
+                        L("诊断", "Diagnostics")
+                    }, EditorStyles.toolbarButton);
+                if (GUILayout.Button(L("刷新", "Refresh"), EditorStyles.toolbarButton, GUILayout.Width(64))) RefreshSlots();
             }
 
             EditorGUILayout.HelpBox(
-                "Open External Save 只读解析外部文件；Import Copy 会创建测试副本。所有外部文件均受大小、Section 数量和容器校验限制。",
+                L("Open External Save 只读解析外部文件；Import Copy 会创建测试副本。所有外部文件均受大小、Section 数量和容器校验限制。",
+                    "Open External Save parses external files read-only; Import Copy creates a test copy. All external files are validated for size, section count, and container integrity."),
                 MessageType.Info);
             if (!string.IsNullOrEmpty(_message)) EditorGUILayout.HelpBox(_message, MessageType.None);
         }
 
         private void DrawSlots()
         {
-            Section("本地存档");
+            Section(L("本地存档", "Local Saves"));
             if (_slots.Length == 0)
             {
-                EditorGUILayout.HelpBox("当前没有可用的 .sav 文件。", MessageType.Info);
+                EditorGUILayout.HelpBox(L("当前没有可用的 .sav 文件。", "No .sav files available."), MessageType.Info);
             }
             else
             {
@@ -88,22 +98,26 @@ namespace StellarFramework.Editor.SaveKitTools
                 {
                     using (new GUILayout.VerticalScope(EditorStyles.helpBox))
                     {
-                        string slotName = slot.Metadata == null ? "未知 Slot" : slot.Metadata.SlotId.Value;
+                        string slotName = slot.Metadata == null ? L("未知 Slot", "Unknown Slot") : slot.Metadata.SlotId.Value;
                         EditorGUILayout.LabelField(slotName, EditorStyles.boldLabel);
-                        EditorGUILayout.LabelField("Revision", slot.Metadata == null ? "-" : slot.Metadata.Revision.ToString());
-                        EditorGUILayout.LabelField("大小", FormatBytes(slot.FileSizeBytes));
-                        EditorGUILayout.LabelField("健康度", slot.IsHealthy ? "Healthy" : slot.HealthMessage ?? "Invalid");
-                        EditorGUILayout.LabelField("Backup", slot.HasBackup ? "Available" : "None");
+                        EditorGUILayout.LabelField(L("修订版本", "Revision"), slot.Metadata == null ? "-" : slot.Metadata.Revision.ToString());
+                        EditorGUILayout.LabelField(L("大小", "Size"), FormatBytes(slot.FileSizeBytes));
+                        EditorGUILayout.LabelField(L("健康度", "Health"), slot.IsHealthy ? L("健康", "Healthy") : slot.HealthMessage ?? L("无效", "Invalid"));
+                        EditorGUILayout.LabelField(L("备份", "Backup"), slot.HasBackup ? L("可用", "Available") : L("无", "None"));
                         using (new GUILayout.HorizontalScope())
                         {
-                            if (GUILayout.Button("检查", GUILayout.Height(24))) OpenSlot(slotName);
-                            if (GUILayout.Button("加载并恢复", GUILayout.Height(24))) LoadSlot(slotName);
-                            if (slot.HasBackup && GUILayout.Button("恢复 Backup", GUILayout.Height(24))) RestoreBackup(slotName);
-                            if (GUILayout.Button("删除", GUILayout.Height(24)) &&
-                                EditorUtility.DisplayDialog("删除存档", $"确定删除 {slotName} 的 current、backup 和 tmp 吗？", "删除", "取消"))
+                            if (GUILayout.Button(L("检查", "Inspect"), GUILayout.Height(24))) OpenSlot(slotName);
+                            if (GUILayout.Button(L("加载并恢复", "Load & Restore"), GUILayout.Height(24))) LoadSlot(slotName);
+                            if (slot.HasBackup && GUILayout.Button(L("恢复备份", "Restore Backup"), GUILayout.Height(24))) RestoreBackup(slotName);
+                            if (GUILayout.Button(L("删除", "Delete"), GUILayout.Height(24)) &&
+                                EditorUtility.DisplayDialog(
+                                    L("删除存档", "Delete Save"),
+                                    L("确定删除 {0} 的 current、backup 和 tmp 吗？", "Delete current, backup, and tmp files for {0}?", slotName),
+                                    L("删除", "Delete"),
+                                    L("取消", "Cancel")))
                             {
                                 SaveResult result = SaveKit.DeleteAsync(slotName).GetAwaiter().GetResult();
-                                _message = result.IsSuccess ? "存档已删除。" : result.ErrorMessage;
+                                _message = result.IsSuccess ? L("存档已删除。", "Save deleted.") : result.ErrorMessage;
                                 RefreshSlots();
                             }
                         }
@@ -111,54 +125,54 @@ namespace StellarFramework.Editor.SaveKitTools
                 }
             }
 
-            Section("外部存档");
+            Section(L("外部存档", "External Save"));
             using (new GUILayout.HorizontalScope())
             {
-                _externalPath = EditorGUILayout.TextField("文件", _externalPath);
-                if (GUILayout.Button("选择", GUILayout.Width(54)))
+                _externalPath = EditorGUILayout.TextField(L("文件", "File"), _externalPath);
+                if (GUILayout.Button(L("选择", "Browse"), GUILayout.Width(64)))
                 {
-                    string selected = EditorUtility.OpenFilePanel("Open External Save", string.Empty, "sav");
+                    string selected = EditorUtility.OpenFilePanel(L("打开外部存档", "Open External Save"), string.Empty, "sav");
                     if (!string.IsNullOrEmpty(selected)) _externalPath = selected;
                 }
-                if (GUILayout.Button("只读打开", GUILayout.Width(76))) OpenExternal();
+                if (GUILayout.Button(L("只读打开", "Open Read-Only"), GUILayout.Width(108))) OpenExternal();
             }
             using (new GUILayout.HorizontalScope())
             {
-                _importSlot = EditorGUILayout.TextField("导入副本 Slot", _importSlot);
-                if (GUILayout.Button("Import Copy", GUILayout.Width(100))) ImportCopy();
+                _importSlot = EditorGUILayout.TextField(L("导入副本 Slot", "Import Copy Slot"), _importSlot);
+                if (GUILayout.Button(L("导入副本", "Import Copy"), GUILayout.Width(100))) ImportCopy();
             }
         }
 
         private void DrawInspector()
         {
-            Section("只读 Inspector");
+            Section(L("只读检查器", "Read-Only Inspector"));
             if (_snapshot == null)
             {
-                EditorGUILayout.HelpBox("请先在 Slots 页面打开本地或外部存档。", MessageType.Info);
+                EditorGUILayout.HelpBox(L("请先在 Slots 页面打开本地或外部存档。", "Open a local or external save from the Slots tab first."), MessageType.Info);
                 return;
             }
 
             SaveMetadata metadata = _snapshot.Metadata;
-            EditorGUILayout.LabelField("Slot", metadata.SlotId.Value);
-            EditorGUILayout.LabelField("Container", metadata.ContainerVersion.ToString());
-            EditorGUILayout.LabelField("Revision", metadata.Revision.ToString());
-            EditorGUILayout.LabelField("Application", metadata.ApplicationVersion);
-            EditorGUILayout.LabelField("Created", metadata.CreatedUtc.ToString("u"));
-            EditorGUILayout.LabelField("Updated", metadata.UpdatedUtc.ToString("u"));
-            EditorGUILayout.LabelField("Sections", _snapshot.Sections.Count.ToString());
+            EditorGUILayout.LabelField(L("槽位", "Slot"), metadata.SlotId.Value);
+            EditorGUILayout.LabelField(L("容器版本", "Container"), metadata.ContainerVersion.ToString());
+            EditorGUILayout.LabelField(L("修订版本", "Revision"), metadata.Revision.ToString());
+            EditorGUILayout.LabelField(L("应用版本", "Application"), metadata.ApplicationVersion);
+            EditorGUILayout.LabelField(L("创建时间", "Created"), metadata.CreatedUtc.ToString("u"));
+            EditorGUILayout.LabelField(L("更新时间", "Updated"), metadata.UpdatedUtc.ToString("u"));
+            EditorGUILayout.LabelField(L("分段数量", "Sections"), _snapshot.Sections.Count.ToString());
             foreach (SaveSectionEntry entry in _snapshot.Sections)
             {
                 using (new GUILayout.VerticalScope(EditorStyles.helpBox))
                 {
                     EditorGUILayout.LabelField(entry.Descriptor.Id.Value, EditorStyles.boldLabel);
-                    EditorGUILayout.LabelField("Schema", entry.Descriptor.SchemaVersion.ToString());
-                    EditorGUILayout.LabelField("Serializer", entry.Descriptor.SerializerId);
-                    EditorGUILayout.LabelField("Payload", FormatBytes(entry.Descriptor.PayloadLength));
-                    EditorGUILayout.LabelField("Checksum", entry.Descriptor.Checksum.ToString("X16"));
+                    EditorGUILayout.LabelField(L("Schema 版本", "Schema"), entry.Descriptor.SchemaVersion.ToString());
+                    EditorGUILayout.LabelField(L("序列化器", "Serializer"), entry.Descriptor.SerializerId);
+                    EditorGUILayout.LabelField(L("负载大小", "Payload"), FormatBytes(entry.Descriptor.PayloadLength));
+                    EditorGUILayout.LabelField(L("校验和", "Checksum"), entry.Descriptor.Checksum.ToString("X16"));
                     using (new GUILayout.HorizontalScope())
                     {
-                        if (GUILayout.Button("Raw Preview", GUILayout.Width(105))) ShowRawPreview(entry);
-                        if (GUILayout.Button("Hex Preview", GUILayout.Width(105))) ShowHexPreview(entry, 0);
+                        if (GUILayout.Button(L("原始预览", "Raw Preview"), GUILayout.Width(105))) ShowRawPreview(entry);
+                        if (GUILayout.Button(L("十六进制预览", "Hex Preview"), GUILayout.Width(105))) ShowHexPreview(entry, 0);
                     }
                 }
             }
@@ -168,23 +182,31 @@ namespace StellarFramework.Editor.SaveKitTools
 
         private void DrawMigration()
         {
-            Section("Migration");
+            Section(L("迁移", "Migration"));
             if (_snapshot == null)
             {
-                EditorGUILayout.HelpBox("请先打开存档。", MessageType.Info);
+                EditorGUILayout.HelpBox(L("请先打开存档。", "Open a save file first."), MessageType.Info);
                 return;
             }
 
-            EditorGUILayout.HelpBox("此页面展示版本/类型链。Dry Run 只读取、校验、反序列化、迁移和验证，不执行 Restore、不写回 Save。", MessageType.Info);
-            if (GUILayout.Button("Run Migration Dry Run", GUILayout.Height(26))) RunMigrationDryRun();
+            EditorGUILayout.HelpBox(
+                L("此页面展示版本/类型链。Dry Run 只读取、校验、反序列化、迁移和验证，不执行 Restore、不写回 Save。",
+                    "Displays the schema version/type chain. Dry Run only reads, validates, deserializes, migrates, and verifies without restoring or writing back."),
+                MessageType.Info);
+            if (GUILayout.Button(L("运行迁移 Dry Run", "Run Migration Dry Run"), GUILayout.Height(26))) RunMigrationDryRun();
             foreach (SaveSectionEntry entry in _snapshot.Sections)
             {
-                string current = "Unavailable";
+                string current = L("不可用", "Unavailable");
                 if (SaveKit.TryGetSection(entry.Descriptor.Id, out ISaveSection section))
                 {
                     current = section.SchemaVersion.ToString();
                     EditorGUILayout.LabelField(entry.Descriptor.Id.Value,
-                        $"Stored {entry.Descriptor.SchemaVersion} ({GetStoredTypeLabel(entry, section)})  ->  Current {current} ({section.DataType.FullName})");
+                        L("已存储 {0} ({1})  ->  当前 {2} ({3})",
+                            "Stored {0} ({1})  ->  Current {2} ({3})",
+                            entry.Descriptor.SchemaVersion,
+                            GetStoredTypeLabel(entry, section),
+                            current,
+                            section.DataType.FullName));
                     if (entry.Descriptor.SchemaVersion < section.SchemaVersion)
                     {
                         if (SaveKit.TryBuildMigrationChain(entry.Descriptor.Id, entry.Descriptor.SchemaVersion,
@@ -192,54 +214,56 @@ namespace StellarFramework.Editor.SaveKitTools
                         {
                             foreach (ISaveMigration migration in chain)
                             {
-                                EditorGUILayout.LabelField("  Migration",
+                                EditorGUILayout.LabelField(L("  迁移步骤", "  Migration"),
                                     $"{migration.FromVersion} -> {migration.ToVersion}: {migration.FromType.FullName} -> {migration.ToType.FullName}");
                             }
                         }
                         else
                         {
-                            EditorGUILayout.HelpBox($"Migration Graph Unavailable: {error}", MessageType.Warning);
+                            EditorGUILayout.HelpBox(L("迁移图不可用: {0}", "Migration Graph Unavailable: {0}", error), MessageType.Warning);
                         }
                     }
                 }
                 else
                 {
                     EditorGUILayout.LabelField(entry.Descriptor.Id.Value,
-                        $"Stored {entry.Descriptor.SchemaVersion} -> Current Schema: Unavailable / Migration Graph: Unavailable");
+                        L("已存储 {0} -> 当前 Schema: 不可用 / 迁移图: 不可用",
+                            "Stored {0} -> Current Schema: Unavailable / Migration Graph: Unavailable",
+                            entry.Descriptor.SchemaVersion));
                 }
             }
         }
 
         private void DrawProfiler()
         {
-            Section("最近一次操作");
+            Section(L("最近一次操作", "Last Operation"));
             SaveOperationDiagnostics diagnostics = SaveKit.GetDiagnostics();
             if (diagnostics == null)
             {
-                EditorGUILayout.HelpBox("尚未执行 SaveKit 操作。", MessageType.Info);
+                EditorGUILayout.HelpBox(L("尚未执行 SaveKit 操作。", "No SaveKit operation has been executed yet."), MessageType.Info);
                 return;
             }
 
-            EditorGUILayout.LabelField("Operation", diagnostics.Operation);
-            EditorGUILayout.LabelField("Slot", diagnostics.SlotId.Value);
-            EditorGUILayout.LabelField("Capture", FormatMs(diagnostics.CaptureDurationMs));
-            EditorGUILayout.LabelField("Serialize", FormatMs(diagnostics.SerializeDurationMs));
-            EditorGUILayout.LabelField("Checksum", FormatMs(diagnostics.ChecksumDurationMs));
-            EditorGUILayout.LabelField("IO", FormatMs(diagnostics.IoDurationMs));
-            EditorGUILayout.LabelField("Commit", FormatMs(diagnostics.CommitDurationMs));
-            EditorGUILayout.LabelField("Total", FormatMs(diagnostics.TotalDurationMs));
-            EditorGUILayout.LabelField("Raw / Final", $"{FormatBytes(diagnostics.RawBytes)} / {FormatBytes(diagnostics.FinalBytes)}");
-            EditorGUILayout.LabelField("Migrations", diagnostics.MigrationCount.ToString());
+            EditorGUILayout.LabelField(L("操作类型", "Operation"), diagnostics.Operation);
+            EditorGUILayout.LabelField(L("槽位", "Slot"), diagnostics.SlotId.Value);
+            EditorGUILayout.LabelField(L("捕获耗时", "Capture"), FormatMs(diagnostics.CaptureDurationMs));
+            EditorGUILayout.LabelField(L("序列化耗时", "Serialize"), FormatMs(diagnostics.SerializeDurationMs));
+            EditorGUILayout.LabelField(L("校验耗时", "Checksum"), FormatMs(diagnostics.ChecksumDurationMs));
+            EditorGUILayout.LabelField(L("IO 耗时", "IO"), FormatMs(diagnostics.IoDurationMs));
+            EditorGUILayout.LabelField(L("提交耗时", "Commit"), FormatMs(diagnostics.CommitDurationMs));
+            EditorGUILayout.LabelField(L("总耗时", "Total"), FormatMs(diagnostics.TotalDurationMs));
+            EditorGUILayout.LabelField(L("原始 / 最终大小", "Raw / Final"), $"{FormatBytes(diagnostics.RawBytes)} / {FormatBytes(diagnostics.FinalBytes)}");
+            EditorGUILayout.LabelField(L("迁移次数", "Migrations"), diagnostics.MigrationCount.ToString());
             if (diagnostics.Sections.Count > 0)
             {
-                Section("Section 详情");
+                Section(L("Section 详情", "Section Details"));
                 foreach (SaveSectionDiagnostics section in diagnostics.Sections)
                 {
                     EditorGUILayout.LabelField(section.SectionId.Value,
-                        $"Stored {section.StoredSchemaVersion} -> Current {section.CurrentSchemaVersion}");
-                    EditorGUILayout.LabelField("  Serializer / Type",
+                        L("已存储 {0} -> 当前 {1}", "Stored {0} -> Current {1}", section.StoredSchemaVersion, section.CurrentSchemaVersion));
+                    EditorGUILayout.LabelField(L("  序列化器 / 类型", "  Serializer / Type"),
                         $"{section.SerializerId ?? "-"} / {section.StoredType ?? "-"} -> {section.CurrentType ?? "-"}");
-                    EditorGUILayout.LabelField("  Payload / Migration",
+                    EditorGUILayout.LabelField(L("  负载 / 迁移步数", "  Payload / Migration"),
                         $"{FormatBytes(section.PayloadBytes)} / {section.MigrationSteps}");
                 }
             }
@@ -247,21 +271,21 @@ namespace StellarFramework.Editor.SaveKitTools
 
         private void DrawDiagnostics()
         {
-            Section("运行时诊断");
+            Section(L("运行时诊断", "Runtime Diagnostics"));
             SaveKitOptions options = SaveKit.Options;
-            EditorGUILayout.LabelField("Initialized", SaveKit.IsInitialized ? "Yes" : "No");
-            EditorGUILayout.LabelField("Storage", SaveKit.Storage == null ? "-" : SaveKit.Storage.Description);
-            EditorGUILayout.LabelField("Default Serializer", SaveKit.DefaultSerializerId);
-            EditorGUILayout.LabelField("Container Version", SaveKitOptions.CurrentContainerVersion.ToString());
-            EditorGUILayout.LabelField("Max Section Count", options == null ? "-" : options.MaxSectionCount.ToString());
-            EditorGUILayout.LabelField("Max Payload", options == null ? "-" : FormatBytes(options.MaxPayloadBytes));
-            EditorGUILayout.LabelField("Preview Limit", options == null ? "-" : FormatBytes(options.MaxPreviewBytes));
-            EditorGUILayout.LabelField("Hex Page", options == null ? "-" : options.MaxHexPageBytes + " bytes");
+            EditorGUILayout.LabelField(L("已初始化", "Initialized"), SaveKit.IsInitialized ? L("是", "Yes") : L("否", "No"));
+            EditorGUILayout.LabelField(L("存储后端", "Storage"), SaveKit.Storage == null ? "-" : SaveKit.Storage.Description);
+            EditorGUILayout.LabelField(L("默认序列化器", "Default Serializer"), SaveKit.DefaultSerializerId);
+            EditorGUILayout.LabelField(L("容器版本", "Container Version"), SaveKitOptions.CurrentContainerVersion.ToString());
+            EditorGUILayout.LabelField(L("最大 Section 数", "Max Section Count"), options == null ? "-" : options.MaxSectionCount.ToString());
+            EditorGUILayout.LabelField(L("最大负载", "Max Payload"), options == null ? "-" : FormatBytes(options.MaxPayloadBytes));
+            EditorGUILayout.LabelField(L("预览上限", "Preview Limit"), options == null ? "-" : FormatBytes(options.MaxPreviewBytes));
+            EditorGUILayout.LabelField(L("Hex 页大小", "Hex Page"), options == null ? "-" : L("{0} 字节", "{0} bytes", options.MaxHexPageBytes));
             SaveOperationDiagnostics diagnostics = SaveKit.GetDiagnostics();
             if (diagnostics != null && diagnostics.LastError != SaveErrorCode.None)
             {
                 EditorGUILayout.HelpBox(BuildErrorDetails(diagnostics), MessageType.Warning);
-                if (GUILayout.Button("Copy Details")) EditorGUIUtility.systemCopyBuffer = BuildErrorDetails(diagnostics);
+                if (GUILayout.Button(L("复制详情", "Copy Details"))) EditorGUIUtility.systemCopyBuffer = BuildErrorDetails(diagnostics);
             }
         }
 
@@ -270,7 +294,7 @@ namespace StellarFramework.Editor.SaveKitTools
             try
             {
                 _slots = SaveKit.GetSlotsAsync().GetAwaiter().GetResult().ToArray();
-                _message = $"已扫描 {_slots.Length} 个 Slot。";
+                _message = L("已扫描 {0} 个 Slot。", "Scanned {0} slot(s).", _slots.Length);
             }
             catch (Exception exception) { _message = exception.Message; }
         }
@@ -280,7 +304,7 @@ namespace StellarFramework.Editor.SaveKitTools
             try
             {
                 ISaveStorage storage = SaveKit.Storage;
-                if (storage == null) { _message = "SaveKit Storage 尚未初始化。"; return; }
+                if (storage == null) { _message = L("SaveKit Storage 尚未初始化。", "SaveKit Storage is not initialized."); return; }
                 using (Stream stream = storage.OpenReadAsync(SaveSlotId.From(slotName), SaveStorageFileKind.Current, CancellationToken.None).GetAwaiter().GetResult())
                 {
                     if (!SaveContainerReader.TryRead(stream, SaveKit.Options, out _snapshot, out SaveErrorCode code, out string message))
@@ -288,7 +312,7 @@ namespace StellarFramework.Editor.SaveKitTools
                         _snapshot = null;
                         _message = $"{code}: {message}";
                     }
-                    else _message = "已只读打开本地存档。";
+                    else _message = L("已只读打开本地存档。", "Opened local save in read-only mode.");
                 }
                 _previewSourcePath = storage.GetFilePath(SaveSlotId.From(slotName), SaveStorageFileKind.Current);
                 _tab = Tab.Inspector;
@@ -299,19 +323,23 @@ namespace StellarFramework.Editor.SaveKitTools
         private void LoadSlot(string slotName)
         {
             SaveResult result = SaveKit.LoadAsync(slotName).GetAwaiter().GetResult();
-            _message = result.IsSuccess ? "存档加载成功。" : $"{result.ErrorCode}: {result.ErrorMessage}";
+            _message = result.IsSuccess ? L("存档加载成功。", "Save loaded successfully.") : $"{result.ErrorCode}: {result.ErrorMessage}";
             RefreshSlots();
         }
 
         private void RestoreBackup(string slotName)
         {
-            if (!EditorUtility.DisplayDialog("恢复 Backup", "将已验证的 Backup 恢复为 current，并保留 Backup。继续吗？", "恢复", "取消")) return;
+            if (!EditorUtility.DisplayDialog(
+                L("恢复备份", "Restore Backup"),
+                L("将已验证的 Backup 恢复为 current，并保留 Backup。继续吗？", "Restore the verified backup as current while keeping the backup. Continue?"),
+                L("恢复", "Restore"),
+                L("取消", "Cancel"))) return;
             try
             {
                 ISaveStorage storage = SaveKit.Storage;
-                if (storage == null) { _message = "SaveKit Storage 尚未初始化。"; return; }
+                if (storage == null) { _message = L("SaveKit Storage 尚未初始化。", "SaveKit Storage is not initialized."); return; }
                 storage.RestoreBackupAsync(SaveSlotId.From(slotName), CancellationToken.None).GetAwaiter().GetResult();
-                _message = "Backup 已恢复。";
+                _message = L("Backup 已恢复。", "Backup restored.");
                 RefreshSlots();
             }
             catch (Exception exception) { _message = exception.Message; }
@@ -319,7 +347,7 @@ namespace StellarFramework.Editor.SaveKitTools
 
         private void OpenExternal()
         {
-            if (string.IsNullOrEmpty(_externalPath) || !File.Exists(_externalPath)) { _message = "外部文件不存在。"; return; }
+            if (string.IsNullOrEmpty(_externalPath) || !File.Exists(_externalPath)) { _message = L("外部文件不存在。", "External file does not exist."); return; }
             try
             {
                 using (var stream = new FileStream(_externalPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -329,7 +357,7 @@ namespace StellarFramework.Editor.SaveKitTools
                         _snapshot = null;
                         _message = $"{code}: {message}";
                     }
-                    else _message = "已只读打开外部存档，原文件未修改。";
+                    else _message = L("已只读打开外部存档，原文件未修改。", "Opened external save read-only; original file was not modified.");
                 }
                 _previewSourcePath = _externalPath;
                 _tab = Tab.Inspector;
@@ -343,7 +371,7 @@ namespace StellarFramework.Editor.SaveKitTools
             {
                 SaveResult result = SaveKit.RunMigrationDryRunAsync(_snapshot).GetAwaiter().GetResult();
                 _message = result.IsSuccess
-                    ? "Migration Dry Run 通过：未执行 Restore、未写回 Save。"
+                    ? L("Migration Dry Run 通过：未执行 Restore、未写回 Save。", "Migration Dry Run passed: no Restore executed and nothing written back.")
                     : BuildResultDetails(result);
                 if (result.Diagnostics != null) _tab = Tab.Diagnostics;
             }
@@ -369,24 +397,24 @@ namespace StellarFramework.Editor.SaveKitTools
         private void DrawPayloadPreview()
         {
             if (_previewEntry == null || _previewEntry.Descriptor == null) return;
-            Section(_hexPreview ? "Hex Preview" : "Raw Preview");
+            Section(_hexPreview ? L("十六进制预览", "Hex Preview") : L("原始预览", "Raw Preview"));
             long fullLength = _previewEntry.Descriptor.PayloadLength;
             if (!_hexPreview)
             {
                 byte[] previewPayload = ReadPreviewBytes(_previewEntry, 0, PreviewLimit);
                 int textCount = previewPayload.Length;
                 string text = Encoding.UTF8.GetString(previewPayload, 0, textCount);
-                if (fullLength > textCount) text += $"\n\n[Preview truncated at {FormatBytes(PreviewLimit)} / full {FormatBytes(fullLength)}]";
+                if (fullLength > textCount) text += "\n\n" + L("[预览已截断于 {0} / 完整大小 {1}]", "[Preview truncated at {0} / full {1}]", FormatBytes(PreviewLimit), FormatBytes(fullLength));
                 EditorGUILayout.TextArea(text, GUILayout.MinHeight(160));
                 return;
             }
 
             using (new GUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("Previous", GUILayout.Width(70))) ShowHexPreview(_previewEntry, _hexOffset - HexPageSize);
-                if (GUILayout.Button("Next", GUILayout.Width(70))) ShowHexPreview(_previewEntry, _hexOffset + HexPageSize);
-                _hexJumpOffset = EditorGUILayout.TextField("Jump Offset", _hexJumpOffset);
-                if (GUILayout.Button("Jump", GUILayout.Width(50)) && long.TryParse(_hexJumpOffset, out long jump)) ShowHexPreview(_previewEntry, jump);
+                if (GUILayout.Button(L("上一页", "Previous"), GUILayout.Width(72))) ShowHexPreview(_previewEntry, _hexOffset - HexPageSize);
+                if (GUILayout.Button(L("下一页", "Next"), GUILayout.Width(72))) ShowHexPreview(_previewEntry, _hexOffset + HexPageSize);
+                _hexJumpOffset = EditorGUILayout.TextField(L("跳转偏移", "Jump Offset"), _hexJumpOffset);
+                if (GUILayout.Button(L("跳转", "Jump"), GUILayout.Width(54)) && long.TryParse(_hexJumpOffset, out long jump)) ShowHexPreview(_previewEntry, jump);
             }
 
             int hexCount = (int)Math.Min(HexPageSize, Math.Max(0L, fullLength - _hexOffset));
@@ -409,7 +437,7 @@ namespace StellarFramework.Editor.SaveKitTools
                 builder.Append('|').AppendLine();
             }
             EditorGUILayout.TextArea(builder.ToString(), GUILayout.MinHeight(160));
-            EditorGUILayout.LabelField($"Offset {_hexOffset} - {_hexOffset + hexCount} / {fullLength} bytes");
+            EditorGUILayout.LabelField(L("偏移 {0} - {1} / {2} 字节", "Offset {0} - {1} / {2} bytes", _hexOffset, _hexOffset + hexCount, fullLength));
         }
 
         private byte[] ReadPreviewBytes(SaveSectionEntry entry, long offset, int count)
@@ -448,12 +476,12 @@ namespace StellarFramework.Editor.SaveKitTools
         private static string GetStoredTypeLabel(SaveSectionEntry entry, ISaveSection section)
         {
             if (entry.Descriptor.SchemaVersion == section.SchemaVersion) return section.DataType.FullName;
-            return "由 Migration Chain 决定";
+            return L("由 Migration Chain 决定", "Determined by Migration Chain");
         }
 
         private static string BuildResultDetails(SaveResult result)
         {
-            if (result == null) return "SaveKit 未返回结果。";
+            if (result == null) return L("SaveKit 未返回结果。", "SaveKit returned no result.");
             return $"ErrorCode: {result.ErrorCode}\nSlot: {result.SlotId}\nMessage: {result.ErrorMessage}";
         }
 
@@ -476,19 +504,19 @@ namespace StellarFramework.Editor.SaveKitTools
 
         private void ImportCopy()
         {
-            if (string.IsNullOrEmpty(_externalPath) || !File.Exists(_externalPath)) { _message = "请先选择外部存档。"; return; }
+            if (string.IsNullOrEmpty(_externalPath) || !File.Exists(_externalPath)) { _message = L("请先选择外部存档。", "Please select an external save file first."); return; }
             if (!SaveSlotId.TryCreate(_importSlot, out SaveSlotId slot, out string error)) { _message = error; return; }
             try
             {
                 var storage = SaveKit.Storage as FileSystemSaveStorage;
                 if (storage == null)
                 {
-                    _message = "Import Copy 目前只支持 FileSystemSaveStorage。";
+                    _message = L("Import Copy 目前只支持 FileSystemSaveStorage。", "Import Copy currently supports FileSystemSaveStorage only.");
                     return;
                 }
                 if (storage.ExistsAsync(slot, SaveStorageFileKind.Current, CancellationToken.None).GetAwaiter().GetResult())
                 {
-                    _message = "目标 Slot 已存在，未覆盖。";
+                    _message = L("目标 Slot 已存在，未覆盖。", "Target slot already exists; not overwritten.");
                     return;
                 }
 
@@ -503,7 +531,7 @@ namespace StellarFramework.Editor.SaveKitTools
 
                 Directory.CreateDirectory(Path.GetDirectoryName(storage.GetFilePath(slot, SaveStorageFileKind.Current)));
                 File.Copy(_externalPath, storage.GetFilePath(slot, SaveStorageFileKind.Current), false);
-                _message = "已导入为测试副本。";
+                _message = L("已导入为测试副本。", "Imported as test copy.");
                 RefreshSlots();
             }
             catch (Exception exception) { _message = exception.Message; }

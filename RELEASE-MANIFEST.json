@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "product": "StellarFramework",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "repository": "StarrDream/StellarFramework",
   "sourceRepository": "StarrDream/StellarFramework.Dev",
-  "sourceCommit": "d643cbc2c298b7375434337518dea503df593f51",
+  "sourceCommit": "5892fab343cbe2cea0d9abf5a25991992470d28a",
   "profile": "General",
   "domains": [],
   "profileIds": [
@@ -79,5 +79,5 @@
     "com.unity.ugui": "1.0.0"
   },
   "validation": "PASS",
-  "fileCount": 1158
+  "fileCount": 1181
 }

@@ -16,8 +16,12 @@ namespace StellarFramework.Editor
         public string Group { get; set; }
         public int Order { get; set; }
 
+        public virtual string LocalizedTitle => ToolsHubLocalization.ModuleTitle(Title);
         public virtual string Description => "";
         public virtual string Icon => "d_ScriptableObject Icon";
+
+        protected static string L(string zh, string en) => ToolsHubLocalization.T(zh, en);
+        protected static string L(string zh, string en, params object[] args) => ToolsHubLocalization.T(zh, en, args);
 
         public void Initialize(StellarFrameworkTools window)
         {

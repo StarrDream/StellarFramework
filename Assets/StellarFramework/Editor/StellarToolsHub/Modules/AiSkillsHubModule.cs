@@ -85,7 +85,7 @@ namespace StellarFramework.Editor.Modules
                 return File.ReadAllText(deployedPath, Encoding.UTF8);
             }
 
-            return $"未找到 Skill 文档: {skillName}";
+            return ToolsHubLocalization.T("未找到 Skill 文档: {0}", "Skill document not found: {0}", skillName);
         }
 
         public static DeployResult DeployToProjectRoot(bool overwriteExisting = true, string overrideProjectRoot = null)
@@ -97,7 +97,7 @@ namespace StellarFramework.Editor.Modules
             if (!Directory.Exists(bundledRoot))
             {
                 result.Success = false;
-                result.Message = $"未找到随包内置的 AI Skills 源目录：{bundledRoot}";
+                result.Message = ToolsHubLocalization.T("未找到随包内置的 AI Skills 源目录：{0}", "Bundled AI Skills source directory not found: {0}", bundledRoot);
                 return result;
             }
 
@@ -168,7 +168,7 @@ namespace StellarFramework.Editor.Modules
             }
 
             result.Success = true;
-            result.Message = $"部署完成：写入 {result.WrittenPaths.Count} 项，跳过 {result.SkippedPaths.Count} 项。";
+            result.Message = ToolsHubLocalization.T("部署完成：写入 {0} 项，跳过 {1} 项。", "Deployment complete: {0} written, {1} skipped.", result.WrittenPaths.Count, result.SkippedPaths.Count);
             return result;
         }
     }
@@ -191,7 +191,9 @@ namespace StellarFramework.Editor.Modules
         private string _selectedSkill = AiSkillsDeployer.SkillNames[0];
 
         public override string Icon => "d_UnityEditor.InspectorWindow";
-        public override string Description => "查看并一键部署 StellarFramework 2.0 原生 AI Skills（AGENTS.md + .agents/skills/）到当前工程根目录。";
+        public override string Description => L(
+            "查看并一键部署 StellarFramework 2.0 原生 AI Skills（AGENTS.md + .agents/skills/）到当前工程根目录。",
+            "Browse and deploy bundled StellarFramework 2.0 AI Skills (AGENTS.md + .agents/skills/) to the current project root in one click.");
 
         public override void OnGUI()
         {
@@ -213,10 +215,14 @@ namespace StellarFramework.Editor.Modules
 
             // 顶部状态与一键部署卡片
             VisualElement deployCard = CreateCard();
-            deployCard.Add(CreateHeading("一键启用 AI Skills（适配 Antigravity / Codex / Cursor）"));
-            deployCard.Add(CreateBody(
+            deployCard.Add(CreateHeading(L(
+                "一键启用 AI Skills（适配 Antigravity / Codex / Cursor）",
+                "One-Click AI Skills Setup (Antigravity / Codex / Cursor)")));
+            deployCard.Add(CreateBody(L(
                 "Unity Project 窗口仅显示 Assets/ 目录，因此隐藏目录 .agents/skills/ 与根目录 AGENTS.md 在 Unity 内不可见。" +
-                "点击下方按钮即可把随包自带的 6 个 2.0 领域 Skill 与 11 个 Python 3 自动化控制/审计脚本（.py）一键同步到工程根目录。"));
+                "点击下方按钮即可把随包自带的 6 个 2.0 领域 Skill 与 11 个 Python 3 自动化控制/审计脚本（.py）一键同步到工程根目录。",
+                "The Unity Project window only shows Assets/, so .agents/skills/ and the root AGENTS.md are hidden inside Unity. " +
+                "Click the button below to sync the 6 bundled 2.0 domain Skills and 11 Python 3 automation/audit scripts (.py) to the project root.")));
 
             _statusBadge = new Label
             {
@@ -241,7 +247,7 @@ namespace StellarFramework.Editor.Modules
 
             var deployBtn = new Button(OnClickDeploy)
             {
-                text = "一键部署 / 更新到工程根目录",
+                text = L("一键部署 / 更新到工程根目录", "Deploy / Update to Project Root"),
                 style =
                 {
                     height = 34,
@@ -254,7 +260,7 @@ namespace StellarFramework.Editor.Modules
 
             var revealBtn = new Button(OnClickRevealFolder)
             {
-                text = "在资源管理器中打开目录",
+                text = L("在资源管理器中打开目录", "Reveal in File Explorer"),
                 style =
                 {
                     height = 34,
@@ -278,24 +284,32 @@ namespace StellarFramework.Editor.Modules
 
             // 常用 AI 提示词快捷复制卡片
             VisualElement promptCard = CreateCard();
-            promptCard.Add(CreateHeading("常用 AI 开发提示词（点击复制后直接发给 AI）"));
+            promptCard.Add(CreateHeading(L(
+                "常用 AI 开发提示词（点击复制后直接发给 AI）",
+                "Common AI Prompts (Click Copy to Send to AI)")));
             AddPromptRow(promptCard,
-                "新建 MSV 模块 + 面板",
-                "请严格遵循 .agents/skills/stellarframework-core 与 stellarframework-ui，为我创建一个背包系统（IReadOnlyInventoryModel + InventoryModel + InventoryService + 继承 StellarUIPanel 的 InventoryPanel），使用 RegisterCleanup 防止事件泄漏。");
+                L("新建 MSV 模块 + 面板", "Create MSV Module + Panel"),
+                L("请严格遵循 .agents/skills/stellarframework-core 与 stellarframework-ui，为我创建一个背包系统（IReadOnlyInventoryModel + InventoryModel + InventoryService + 继承 StellarUIPanel 的 InventoryPanel），使用 RegisterCleanup 防止事件泄漏。",
+                  "Strictly follow .agents/skills/stellarframework-core and stellarframework-ui to create an inventory system (IReadOnlyInventoryModel + InventoryModel + InventoryService + InventoryPanel inheriting from StellarUIPanel), using RegisterCleanup to prevent event leaks."));
             AddPromptRow(promptCard,
-                "接入 HttpKit 2.0 鉴权与重试",
-                "请遵循 .agents/skills/stellarframework-gameplay-services，使用 HttpKit 2.0 实现带 BaseUrl、HttpRetryPolicy、401 刷新拦截器（使用 TryRefreshAuthToken 防止多账号串号）和 Logout 清理的网络层。");
+                L("接入 HttpKit 2.0 鉴权与重试", "Integrate HttpKit 2.0 Auth & Retry"),
+                L("请遵循 .agents/skills/stellarframework-gameplay-services，使用 HttpKit 2.0 实现带 BaseUrl、HttpRetryPolicy、401 刷新拦截器（使用 TryRefreshAuthToken 防止多账号串号）和 Logout 清理的网络层。",
+                  "Follow .agents/skills/stellarframework-gameplay-services to build a network layer with HttpKit 2.0 using BaseUrl, HttpRetryPolicy, a 401 refresh interceptor (using TryRefreshAuthToken to prevent cross-account token mix-ups), and Logout cleanup."));
             AddPromptRow(promptCard,
-                "接入存档与对象池",
-                "请遵循 .agents/skills/stellarframework-gameplay-services，使用 SaveKit.RegisterSimple 注册玩家进度存档，并用 PoolKit.Spawn/Despawn 实现子弹预制体复用。");
+                L("接入存档与对象池", "Integrate SaveKit & PoolKit"),
+                L("请遵循 .agents/skills/stellarframework-gameplay-services，使用 SaveKit.RegisterSimple 注册玩家进度存档，并用 PoolKit.Spawn/Despawn 实现子弹预制体复用。",
+                  "Follow .agents/skills/stellarframework-gameplay-services to register player progress with SaveKit.RegisterSimple and reuse bullet prefabs via PoolKit.Spawn/Despawn."));
             AddPromptRow(promptCard,
-                "全仓 Kit 联动、UI 排版与安全审计",
-                "请先运行 .agents/skills/stellarframework-integration-and-security/scripts/security_and_integration_audit.py、stellarframework-ui/scripts/uikit_helper.py audit-layout 与 stellarframework-resources-hotupdate/scripts/reskit_helper.py audit，汇总跨 Kit 联动、UGUI 重叠/越界与商业安全风险并逐项修复。");
+                L("全仓 Kit 联动、UI 排版与安全审计", "Full-Repo Kit Integration, UI Layout & Security Audit"),
+                L("请先运行 .agents/skills/stellarframework-integration-and-security/scripts/security_and_integration_audit.py、stellarframework-ui/scripts/uikit_helper.py audit-layout 与 stellarframework-resources-hotupdate/scripts/reskit_helper.py audit，汇总跨 Kit 联动、UGUI 重叠/越界与商业安全风险并逐项修复。",
+                  "Run .agents/skills/stellarframework-integration-and-security/scripts/security_and_integration_audit.py, stellarframework-ui/scripts/uikit_helper.py audit-layout, and stellarframework-resources-hotupdate/scripts/reskit_helper.py audit first, then summarize cross-Kit integration, UGUI overlap/overflow, and commercial security risks and fix them one by one."));
             root.Add(promptCard);
 
             // 6 个 Skill 实时浏览器
             VisualElement browserCard = CreateCard();
-            browserCard.Add(CreateHeading("内置 6 大领域 Skill（含 11 个 .py 自动化脚本）预览"));
+            browserCard.Add(CreateHeading(L(
+                "内置 6 大领域 Skill（含 11 个 .py 自动化脚本）预览",
+                "Preview Bundled 6 Domain Skills (with 11 .py Automation Scripts)")));
 
             var tabsRow = new VisualElement
             {
@@ -398,12 +412,16 @@ namespace StellarFramework.Editor.Modules
             bool deployed = AiSkillsDeployer.IsDeployed();
             if (deployed)
             {
-                _statusBadge.text = "● 状态：已部署到工程根目录（AGENTS.md + 6 个 .agents/skills/stellarframework-* 与 11 个 .py 脚本全部就绪）";
+                _statusBadge.text = L(
+                    "● 状态：已部署到工程根目录（AGENTS.md + 6 个 .agents/skills/stellarframework-* 与 11 个 .py 脚本全部就绪）",
+                    "● Status: Deployed to project root (AGENTS.md + 6 .agents/skills/stellarframework-* & 11 .py scripts ready)");
                 _statusBadge.style.color = new Color(0.55f, 0.92f, 0.68f);
             }
             else
             {
-                _statusBadge.text = "○ 状态：尚未部署到工程根目录 — 点击下方「一键部署」即可激活 AI Skills";
+                _statusBadge.text = L(
+                    "○ 状态：尚未部署到工程根目录 — 点击下方「一键部署」即可激活 AI Skills",
+                    "○ Status: Not yet deployed to project root — click \"Deploy / Update\" below to activate AI Skills");
                 _statusBadge.style.color = new Color(1.0f, 0.80f, 0.45f);
             }
         }
@@ -415,7 +433,7 @@ namespace StellarFramework.Editor.Modules
                 return;
             }
 
-            _previewTitle.text = $"当前查看：.agents/skills/{_selectedSkill}/SKILL.md";
+            _previewTitle.text = L("当前查看：.agents/skills/{0}/SKILL.md", "Viewing: .agents/skills/{0}/SKILL.md", _selectedSkill);
             _previewContent.text = AiSkillsDeployer.ReadSkillPreview(_selectedSkill);
         }
 
@@ -430,7 +448,7 @@ namespace StellarFramework.Editor.Modules
                     marginTop = 6
                 }
             };
-            var label = new Label($"{title}：{promptText}")
+            var label = new Label(L("{0}：{1}", "{0}: {1}", title, promptText))
             {
                 style =
                 {
@@ -448,11 +466,11 @@ namespace StellarFramework.Editor.Modules
                 if (_actionFeedback != null)
                 {
                     _actionFeedback.style.color = new Color(0.62f, 0.92f, 0.72f);
-                    _actionFeedback.text = $"已复制提示词「{title}」到剪贴板。";
+                    _actionFeedback.text = L("已复制提示词「{0}」到剪贴板。", "Copied prompt \"{0}\" to clipboard.", title);
                 }
             })
             {
-                text = "复制",
+                text = L("复制", "Copy"),
                 style = { width = 56, height = 24 }
             };
             row.Add(label);

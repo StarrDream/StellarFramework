@@ -16,7 +16,7 @@ namespace StellarFramework.Editor.Modules
         private readonly ConfigKitWindow _panel = new ConfigKitWindow();
 
         public override string Icon => "d_SettingsIcon";
-        public override string Description => "统一的配置管理入口。支持普通配置与网络配置的横向扩展、可视化编辑与环境切换。";
+        public override string Description => L("统一的配置管理入口。支持普通配置与网络配置的横向扩展、可视化编辑与环境切换。", "Unified configuration management hub supporting normal and network configs, visual editing, and environment switching.");
 
         public override void OnGUI()
         {

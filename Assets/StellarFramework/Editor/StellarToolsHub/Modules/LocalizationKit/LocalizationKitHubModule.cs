@@ -27,7 +27,8 @@ namespace StellarFramework.Editor.Modules
 
         public override string Icon => "d_UnityEditor.InspectorWindow";
         public override string Description =>
-            "LocalizationKit 的 UI 扫描/绑定、Catalog 校验、覆盖率检查与示例字体维护入口。运行时 Core 保持独立，不依赖 ToolsHub。";
+            L("LocalizationKit 的 UI 扫描/绑定、Catalog 校验、覆盖率检查与示例字体维护入口。运行时 Core 保持独立，不依赖 ToolsHub。",
+                "UI scanning/binding, Catalog validation, translation coverage inspection, and sample font maintenance for LocalizationKit. Runtime Core remains standalone without ToolsHub.");
 
         public override void OnEnable()
         {
@@ -46,34 +47,41 @@ namespace StellarFramework.Editor.Modules
             DrawTranslationMatrix();
             DrawTranslationExchange();
 
-            Section("Catalog 校验");
+            Section(L("Catalog 校验", "Catalog Validation"));
             EditorGUILayout.HelpBox(
-                "选择一个 LocalizationCatalogAsset 后执行校验。Validator 会检查缺失 Key、空值、重复项、Fallback 与跨语言 Placeholder Contract。",
+                L("选择一个 LocalizationCatalogAsset 后执行校验。Validator 会检查缺失 Key、空值、重复项、Fallback 与跨语言 Placeholder Contract。",
+                    "Select a LocalizationCatalogAsset to validate. The validator checks missing keys, empty values, duplicates, fallbacks, and cross-locale placeholder contracts."),
                 MessageType.Info);
 
             _catalog = (LocalizationCatalogAsset)EditorGUILayout.ObjectField(
-                "当前选择",
+                L("当前选择", "Selected Catalog"),
                 _catalog,
                 typeof(LocalizationCatalogAsset),
                 false);
 
             using (new EditorGUI.DisabledScope(_catalog == null))
             {
-                if (PrimaryButton("校验当前 Localization Catalog", GUILayout.Height(32)))
+                if (PrimaryButton(L("校验当前 Localization Catalog", "Validate Selected Localization Catalog"), GUILayout.Height(32)))
                 {
                     LocalizationCatalogValidator.ValidateAndShowReport(_catalog);
                 }
             }
 
-            Section("示例字体");
+            Section(L("示例字体", "Sample Font"));
             bool installed = SourceHanSansExampleFontInstaller.TryVerifyInstalled(out string verifyError);
             EditorGUILayout.HelpBox(
                 installed
-                    ? "Source Han Sans 示例字体与 License 校验通过。"
-                    : "示例字体未安装或校验未通过：" + (string.IsNullOrWhiteSpace(verifyError) ? "未知原因" : verifyError),
+                    ? L("Source Han Sans 示例字体与 License 校验通过。", "Source Han Sans sample font and license verification passed.")
+                    : L("示例字体未安装或校验未通过：{0}",
+                        "Sample font is not installed or failed verification: {0}",
+                        string.IsNullOrWhiteSpace(verifyError) ? L("未知原因", "Unknown reason") : verifyError),
                 installed ? MessageType.Info : MessageType.Warning);
 
-            if (PrimaryButton(installed ? "重新校验 / 安装示例字体" : "安装示例字体", GUILayout.Height(30)))
+            if (PrimaryButton(
+                    installed
+                        ? L("重新校验 / 安装示例字体", "Re-verify / Reinstall Sample Font")
+                        : L("安装示例字体", "Install Sample Font"),
+                    GUILayout.Height(30)))
             {
                 SourceHanSansExampleFontInstaller.Install();
             }
@@ -81,26 +89,27 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawWorkspace()
         {
-            Section("Workspace");
+            Section(L("工作区 (Workspace)", "Workspace"));
             EditorGUILayout.HelpBox(
-                "Workspace 只存在于 Editor，用来配置源语言、目标语言和对应 Table。Runtime Core 不依赖它。",
+                L("Workspace 只存在于 Editor，用来配置源语言、目标语言和对应 Table。Runtime Core 不依赖它。",
+                    "Workspace is Editor-only and configures source locale, target locales, and their tables. Runtime Core does not depend on it."),
                 MessageType.Info);
 
             _workspace = (LocalizationWorkspaceAsset)EditorGUILayout.ObjectField(
-                "Localization Workspace",
+                L("本地化工作区", "Localization Workspace"),
                 _workspace,
                 typeof(LocalizationWorkspaceAsset),
                 false);
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("新建 Workspace", GUILayout.Height(26)))
+                if (GUILayout.Button(L("新建 Workspace", "Create Workspace"), GUILayout.Height(26)))
                 {
                     string path = EditorUtility.SaveFilePanelInProject(
-                        "Create Localization Workspace",
+                        L("创建本地化工作区", "Create Localization Workspace"),
                         "LocalizationWorkspace",
                         "asset",
-                        "选择 Workspace 保存位置");
+                        L("选择 Workspace 保存位置", "Choose a save location for the Workspace"));
                     if (!string.IsNullOrWhiteSpace(path))
                     {
                         LocalizationWorkspaceAsset workspace =
@@ -115,7 +124,7 @@ namespace StellarFramework.Editor.Modules
 
                 using (new EditorGUI.DisabledScope(_workspace == null))
                 {
-                    if (GUILayout.Button("定位 Workspace", GUILayout.Height(26)))
+                    if (GUILayout.Button(L("定位 Workspace", "Ping Workspace"), GUILayout.Height(26)))
                     {
                         Selection.activeObject = _workspace;
                         EditorGUIUtility.PingObject(_workspace);
@@ -128,12 +137,12 @@ namespace StellarFramework.Editor.Modules
                 return;
             }
 
-            EditorGUILayout.LabelField("Source Locale", _workspace.SourceLocale);
+            EditorGUILayout.LabelField(L("源语言", "Source Locale"), _workspace.SourceLocale);
             LocalizationWorkspaceLanguage[] enabledLanguages = _workspace.GetEnabledLanguages();
             EditorGUILayout.LabelField(
-                "Enabled Languages",
+                L("已启用语言", "Enabled Languages"),
                 enabledLanguages.Length == 0
-                    ? "(未配置)"
+                    ? L("(未配置)", "(Not configured)")
                     : string.Join(", ", System.Array.ConvertAll(enabledLanguages, language => language.Locale)));
 
             if (_workspace.Catalog != null)
@@ -149,28 +158,29 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawScanAndBind()
         {
-            Section("Scan & Bind");
+            Section(L("扫描与绑定 (Scan & Bind)", "Scan & Bind"));
             EditorGUILayout.HelpBox(
-                "扫描 UGUI Prefab 中已有文本，Preview 后再 Apply。首次扫描生成稳定 BindingId/Key；后续 Rename、Reparent、Reorder 不会自动改变 Key。",
+                L("扫描 UGUI Prefab 中已有文本，Preview 后再 Apply。首次扫描生成稳定 BindingId/Key；后续 Rename、Reparent、Reorder 不会自动改变 Key。",
+                    "Scan existing text in a UGUI Prefab, preview results, then apply. Initial scan generates stable BindingId/Key pairs; later renames, reparenting, or reordering will not change keys automatically."),
                 MessageType.Info);
 
             _scanPrefab = (GameObject)EditorGUILayout.ObjectField(
-                "UI Prefab",
+                L("UI 预制体", "UI Prefab"),
                 _scanPrefab,
                 typeof(GameObject),
                 false);
             _sourceTable = (LocalizationTableAsset)EditorGUILayout.ObjectField(
-                "源语言表",
+                L("源语言表", "Source Table"),
                 _sourceTable,
                 typeof(LocalizationTableAsset),
                 false);
-            _sourceLocale = EditorGUILayout.TextField("源语言", _sourceLocale);
+            _sourceLocale = EditorGUILayout.TextField(L("源语言", "Source Locale"), _sourceLocale);
 
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUI.DisabledScope(_scanPrefab == null))
                 {
-                    if (PrimaryButton("扫描 Prefab", GUILayout.Height(30)))
+                    if (PrimaryButton(L("扫描 Prefab", "Scan Prefab"), GUILayout.Height(30)))
                     {
                         ScanPrefab();
                     }
@@ -178,7 +188,7 @@ namespace StellarFramework.Editor.Modules
 
                 using (new EditorGUI.DisabledScope(_scanResult == null || _sourceTable == null))
                 {
-                    if (GUILayout.Button("应用选中项", GUILayout.Height(30)))
+                    if (GUILayout.Button(L("应用选中项", "Apply Selected"), GUILayout.Height(30)))
                     {
                         ApplyScan();
                     }
@@ -191,7 +201,10 @@ namespace StellarFramework.Editor.Modules
             }
 
             EditorGUILayout.LabelField(
-                $"扫描结果：{_scanResult.Candidates.Count} 项 | Prefab Variant={_scanResult.IsVariant}",
+                L("扫描结果：{0} 项 | Prefab Variant={1}",
+                    "Scan Results: {0} items | Prefab Variant={1}",
+                    _scanResult.Candidates.Count,
+                    _scanResult.IsVariant),
                 EditorStyles.miniBoldLabel);
             _scanScroll = EditorGUILayout.BeginScrollView(
                 _scanScroll,
@@ -206,7 +219,7 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawTranslationMatrix()
         {
-            Section("Translation Matrix");
+            Section(L("翻译矩阵 (Translation Matrix)", "Translation Matrix"));
             LocalizationTableAsset sourceTable = null;
             string sourceError = null;
             if (_workspace == null ||
@@ -214,7 +227,7 @@ namespace StellarFramework.Editor.Modules
             {
                 EditorGUILayout.HelpBox(
                     string.IsNullOrWhiteSpace(sourceError)
-                        ? "选择 Workspace 后可查看翻译矩阵。"
+                        ? L("选择 Workspace 后可查看翻译矩阵。", "Select a Workspace to view the translation matrix.")
                         : sourceError,
                     MessageType.Info);
                 return;
@@ -230,11 +243,11 @@ namespace StellarFramework.Editor.Modules
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                _translationSearch = EditorGUILayout.TextField("搜索", _translationSearch);
+                _translationSearch = EditorGUILayout.TextField(L("搜索", "Search"), _translationSearch);
                 _showOnlyMissing = EditorGUILayout.ToggleLeft(
-                    "仅缺失",
+                    L("仅缺失", "Missing Only"),
                     _showOnlyMissing,
-                    GUILayout.Width(72));
+                    GUILayout.Width(100));
             }
 
             int missingCount = 0;
@@ -257,7 +270,11 @@ namespace StellarFramework.Editor.Modules
             }
 
             EditorGUILayout.LabelField(
-                $"Source={_workspace.SourceLocale} | Keys={sourceTable.Entries.Count} | Missing={missingCount}",
+                L("源语言={0} | Key 数={1} | 缺失={2}",
+                    "Source={0} | Keys={1} | Missing={2}",
+                    _workspace.SourceLocale,
+                    sourceTable.Entries.Count,
+                    missingCount),
                 EditorStyles.miniBoldLabel);
 
             _translationScroll = EditorGUILayout.BeginScrollView(
@@ -307,7 +324,7 @@ namespace StellarFramework.Editor.Modules
             {
                 EditorGUILayout.LabelField(sourceEntry.Key, EditorStyles.boldLabel);
                 EditorGUILayout.LabelField(
-                    "Source",
+                    L("源文本", "Source"),
                     sourceEntry.Value,
                     EditorStyles.wordWrappedLabel);
 
@@ -316,7 +333,9 @@ namespace StellarFramework.Editor.Modules
                     if (language.Table == null)
                     {
                         EditorGUILayout.HelpBox(
-                            $"{language.Locale}: 未配置 LocalizationTableAsset。",
+                            L("{0}: 未配置 LocalizationTableAsset。",
+                                "{0}: LocalizationTableAsset is not assigned.",
+                                language.Locale),
                             MessageType.Warning);
                         continue;
                     }
@@ -337,7 +356,7 @@ namespace StellarFramework.Editor.Modules
                 if (hasMissing)
                 {
                     EditorGUILayout.LabelField(
-                        "Status: Missing Translation",
+                        L("状态：缺失译文", "Status: Missing Translation"),
                         EditorStyles.miniLabel);
                 }
             }
@@ -394,20 +413,21 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawTranslationExchange()
         {
-            Section("Import / Export");
+            Section(L("导入 / 导出 (Import / Export)", "Import / Export"));
             EditorGUILayout.HelpBox(
-                "Unity 不调用任何 AI 服务。导出 JSON / CSV 后可交给人工或外部 AI 翻译；导入时会校验 sourceHash，源文本变化的旧翻译不会静默覆盖。",
+                L("Unity 不调用任何 AI 服务。导出 JSON / CSV 后可交给人工或外部 AI 翻译；导入时会校验 sourceHash，源文本变化的旧翻译不会静默覆盖。",
+                    "Unity does not call any AI service. Export JSON / CSV for human or external AI translation; import validates sourceHash so stale translations for modified source texts are never silently overwritten."),
                 MessageType.Info);
 
             using (new EditorGUI.DisabledScope(_workspace == null))
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button("导出 JSON", GUILayout.Height(28)))
+                    if (GUILayout.Button(L("导出 JSON", "Export JSON"), GUILayout.Height(28)))
                     {
                         ExportTranslations(false);
                     }
-                    if (GUILayout.Button("导出 CSV", GUILayout.Height(28)))
+                    if (GUILayout.Button(L("导出 CSV", "Export CSV"), GUILayout.Height(28)))
                     {
                         ExportTranslations(true);
                     }
@@ -415,11 +435,11 @@ namespace StellarFramework.Editor.Modules
 
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button("导入 JSON", GUILayout.Height(28)))
+                    if (GUILayout.Button(L("导入 JSON", "Import JSON"), GUILayout.Height(28)))
                     {
                         ImportTranslations(false);
                     }
-                    if (GUILayout.Button("导入 CSV", GUILayout.Height(28)))
+                    if (GUILayout.Button(L("导入 CSV", "Import CSV"), GUILayout.Height(28)))
                     {
                         ImportTranslations(true);
                     }
@@ -431,7 +451,7 @@ namespace StellarFramework.Editor.Modules
         {
             string extension = csv ? "csv" : "json";
             string path = EditorUtility.SaveFilePanel(
-                "Export Localization Translations",
+                L("导出本地化译文", "Export Localization Translations"),
                 Application.dataPath,
                 "LocalizationTranslations",
                 extension);
@@ -462,7 +482,7 @@ namespace StellarFramework.Editor.Modules
 
             if (!success)
             {
-                EditorUtility.DisplayDialog("Localization Export", error, "确定");
+                EditorUtility.DisplayDialog(L("本地化导出", "Localization Export"), error, L("确定", "OK"));
                 return;
             }
 
@@ -473,7 +493,7 @@ namespace StellarFramework.Editor.Modules
         {
             string extension = csv ? "csv" : "json";
             string path = EditorUtility.OpenFilePanel(
-                "Import Localization Translations",
+                L("导入本地化译文", "Import Localization Translations"),
                 Application.dataPath,
                 extension);
             if (string.IsNullOrWhiteSpace(path))
@@ -506,17 +526,23 @@ namespace StellarFramework.Editor.Modules
 
             if (!success)
             {
-                EditorUtility.DisplayDialog("Localization Import", error, "确定");
+                EditorUtility.DisplayDialog(L("本地化导入", "Localization Import"), error, L("确定", "OK"));
                 return;
             }
 
             string issueSummary = report.Issues.Count == 0
-                ? "无冲突。"
-                : $"发现 {report.Issues.Count} 个需处理项（例如 SourceChanged / 缺少目标语言表）。";
+                ? L("无冲突。", "No conflicts.")
+                : L("发现 {0} 个需处理项（例如 SourceChanged / 缺少目标语言表）。",
+                    "Found {0} items requiring attention (e.g., SourceChanged / missing target table).",
+                    report.Issues.Count);
             EditorUtility.DisplayDialog(
-                "Localization Import",
-                $"已写入 {report.AppliedCount} 条译文，跳过 {report.SkippedCount} 条。\n{issueSummary}",
-                "确定");
+                L("本地化导入", "Localization Import"),
+                L("已写入 {0} 条译文，跳过 {1} 条。\n{2}",
+                    "Applied {0} translations, skipped {1}.\n{2}",
+                    report.AppliedCount,
+                    report.SkippedCount,
+                    issueSummary),
+                L("确定", "OK"));
         }
 
         private static void DrawScanCandidate(LocalizationUiScanCandidate candidate)
@@ -557,7 +583,7 @@ namespace StellarFramework.Editor.Modules
                     out string error))
             {
                 _scanResult = null;
-                EditorUtility.DisplayDialog("Localization Scan", error, "确定");
+                EditorUtility.DisplayDialog(L("本地化扫描", "Localization Scan"), error, L("确定", "OK"));
                 return;
             }
 
@@ -583,14 +609,15 @@ namespace StellarFramework.Editor.Modules
             LocalizationSourceRegistry registry = LocalizationSourceRegistry.LoadOrCreate();
             if (!LocalizationUiScanner.TryApply(_scanResult, _sourceTable, registry, out string error))
             {
-                EditorUtility.DisplayDialog("Localization Apply", error, "确定");
+                EditorUtility.DisplayDialog(L("本地化应用", "Localization Apply"), error, L("确定", "OK"));
                 return;
             }
 
             EditorUtility.DisplayDialog(
-                "Localization Apply",
-                "已更新 Prefab Binding、源语言表与 LocalizationSourceRegistry。",
-                "确定");
+                L("本地化应用", "Localization Apply"),
+                L("已更新 Prefab Binding、源语言表与 LocalizationSourceRegistry。",
+                    "Updated Prefab bindings, source table, and LocalizationSourceRegistry."),
+                L("确定", "OK"));
             ScanPrefab();
         }
 

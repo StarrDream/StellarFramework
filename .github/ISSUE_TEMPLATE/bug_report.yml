@@ -1,0 +1,71 @@
+name: Bug Report / 问题反馈
+description: Report a bug or unexpected behavior in StellarFramework / 反馈框架缺陷或异常行为
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请提供尽量完整的环境与复现信息，便于快速定位问题。
+        Thanks for reporting! Please fill out the details below so we can reproduce the issue quickly.
+
+  - type: input
+    id: framework-version
+    attributes:
+      label: StellarFramework Version / 框架版本
+      placeholder: "e.g. v2.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: Installation Method / 引入方式
+      options:
+        - Unity Package Manager (Git URL)
+        - Exported .unitypackage
+        - Cloned Repository Source
+    validations:
+      required: true
+
+  - type: input
+    id: unity-version
+    attributes:
+      label: Unity Version & Target Platform / Unity 版本与目标平台
+      placeholder: "e.g. Unity 2022.3.62f3c1 / Windows, Android, iOS, WebGL"
+    validations:
+      required: true
+
+  - type: input
+    id: module
+    attributes:
+      label: Affected Kit or Tool / 涉及模块
+      placeholder: "e.g. UIKit, ResKit, HttpKit, ToolsHub, Stellar MCP"
+    validations:
+      required: false
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce / 复现步骤
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs Actual Behavior / 预期与实际结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Logs or Stack Trace / 报错日志或堆栈
+      render: text
+    validations:
+      required: false

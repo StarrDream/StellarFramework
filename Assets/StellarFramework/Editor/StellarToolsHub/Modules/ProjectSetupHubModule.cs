@@ -81,31 +81,43 @@ namespace StellarFramework.Editor.Modules
 
             if (options == null)
             {
-                error = "配置为空。";
+                error = ToolsHubLocalization.T("配置为空。", "Options cannot be null.");
                 return false;
             }
 
             string projectName = (options.ProjectName ?? string.Empty).Trim();
             if (!IdentifierPattern.IsMatch(projectName))
             {
-                error = "项目名称必须是合法的 C# 标识符（仅限字母、数字与下划线，且不能以数字开头）。";
+                error = ToolsHubLocalization.T(
+                    "项目名称必须是合法的 C# 标识符（仅限字母、数字与下划线，且不能以数字开头）。",
+                    "Project name must be a valid C# identifier (letters, digits, and underscores only; cannot start with a digit).");
                 return false;
             }
 
             string rootNamespace = (options.RootNamespace ?? string.Empty).Trim();
             if (!NamespacePattern.IsMatch(rootNamespace))
             {
-                error = "命名空间格式非法（例如 MyGame 或 Studio.MyGame）。";
+                error = ToolsHubLocalization.T(
+                    "命名空间格式非法（例如 MyGame 或 Studio.MyGame）。",
+                    "Invalid namespace format (e.g. MyGame or Studio.MyGame).");
                 return false;
             }
 
-            if (!TryValidateAssetsRelativeFolder(options.OutputFolder, "脚本输出目录", out normalizedFolder, out error))
+            if (!TryValidateAssetsRelativeFolder(
+                    options.OutputFolder,
+                    ToolsHubLocalization.T("脚本输出目录", "Script output folder"),
+                    out normalizedFolder,
+                    out error))
             {
                 return false;
             }
 
             if (options.CreatePlayableScene &&
-                !TryValidateAssetsRelativeFolder(options.SceneOutputFolder, "场景输出目录", out _, out error))
+                !TryValidateAssetsRelativeFolder(
+                    options.SceneOutputFolder,
+                    ToolsHubLocalization.T("场景输出目录", "Scene output folder"),
+                    out _,
+                    out error))
             {
                 return false;
             }
@@ -125,20 +137,23 @@ namespace StellarFramework.Editor.Modules
             string folder = (rawFolder ?? string.Empty).Trim().Replace('\\', '/').TrimEnd('/');
             if (string.IsNullOrEmpty(folder))
             {
-                error = $"{fieldLabel}不能为空。";
+                error = ToolsHubLocalization.T("{0}不能为空。", "{0} cannot be empty.", fieldLabel);
                 return false;
             }
 
             if (Path.IsPathRooted(folder))
             {
-                error = $"{fieldLabel}必须是项目内相对路径（以 Assets/ 开头），禁止使用绝对路径。";
+                error = ToolsHubLocalization.T(
+                    "{0}必须是项目内相对路径（以 Assets/ 开头），禁止使用绝对路径。",
+                    "{0} must be a project-relative path starting with Assets/ (absolute paths are not allowed).",
+                    fieldLabel);
                 return false;
             }
 
             if (!string.Equals(folder, "Assets", StringComparison.Ordinal) &&
                 !folder.StartsWith("Assets/", StringComparison.Ordinal))
             {
-                error = $"{fieldLabel}必须位于 Assets/ 目录之内。";
+                error = ToolsHubLocalization.T("{0}必须位于 Assets/ 目录之内。", "{0} must be inside the Assets/ folder.", fieldLabel);
                 return false;
             }
 
@@ -147,7 +162,10 @@ namespace StellarFramework.Editor.Modules
             {
                 if (string.IsNullOrEmpty(segments[i]) || segments[i] == "." || segments[i] == "..")
                 {
-                    error = $"{fieldLabel}包含非法路径段（禁止空段、. 或 ..）。";
+                    error = ToolsHubLocalization.T(
+                        "{0}包含非法路径段（禁止空段、. 或 ..）。",
+                        "{0} contains invalid path segments (empty, '.', or '..' are not allowed).",
+                        fieldLabel);
                     return false;
                 }
             }
@@ -234,7 +252,7 @@ namespace StellarFramework.Editor.Modules
                 if (!absolutePath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
                 {
                     result.Success = false;
-                    result.ErrorMessage = $"拒绝写入项目根目录以外的路径: {file.AssetRelativePath}";
+                    result.ErrorMessage = ToolsHubLocalization.T("拒绝写入项目根目录以外的路径: {0}", "Refused to write outside the project root: {0}", file.AssetRelativePath);
                     return result;
                 }
 
@@ -608,7 +626,9 @@ namespace {ns}
         private Label _previewLabel;
 
         public override string Icon => "d_CreateAddNew";
-        public override string Description => "一键生成符合 2.0 黄金路径的 Architecture + Bootstrap + HomePanel 起步代码与可直接点 Play 的演示场景。";
+        public override string Description => L(
+            "一键生成符合 2.0 黄金路径的 Architecture + Bootstrap + HomePanel 起步代码与可直接点 Play 的演示场景。",
+            "Generate 2.0 golden-path Architecture + Bootstrap + HomePanel starter scripts and a ready-to-play demo scene in one click.");
 
         public override void OnGUI()
         {
@@ -629,16 +649,18 @@ namespace {ns}
             };
 
             VisualElement introCard = CreateCard();
-            introCard.Add(CreateHeading("30 秒无痛启动一个新项目"));
-            introCard.Add(CreateBody(
+            introCard.Add(CreateHeading(L("30 秒无痛启动一个新项目", "Start a New Project in 30 Seconds")));
+            introCard.Add(CreateBody(L(
                 "填写项目名与输出目录，点击下方按钮即可自动生成标准 MSV 架构与 5 阶段启动脚本；" +
-                "勾选「自动创建可运行演示场景」后，脚本编译完会自动打开场景，直接点 Play 即可体验交互闭环。"));
+                "勾选「自动创建可运行演示场景」后，脚本编译完会自动打开场景，直接点 Play 即可体验交互闭环。",
+                "Enter a project name and output folders, then click Generate to create a standard MSV architecture and 5-stage bootstrap script. " +
+                "With \"Auto-create playable demo scene\" enabled, the scene will be created and opened automatically after scripts compile — just press Play.")));
             root.Add(introCard);
 
             VisualElement formCard = CreateCard();
-            formCard.Add(CreateHeading("基础配置"));
+            formCard.Add(CreateHeading(L("基础配置", "Basic Configuration")));
 
-            var projectNameField = new TextField("项目名称 (ProjectName)") { value = _options.ProjectName };
+            var projectNameField = new TextField(L("项目名称 (ProjectName)", "Project Name")) { value = _options.ProjectName };
             projectNameField.RegisterValueChangedCallback(evt =>
             {
                 _options.ProjectName = evt.newValue;
@@ -646,7 +668,7 @@ namespace {ns}
             });
             formCard.Add(projectNameField);
 
-            var namespaceField = new TextField("命名空间 (Namespace)") { value = _options.RootNamespace };
+            var namespaceField = new TextField(L("命名空间 (Namespace)", "Root Namespace")) { value = _options.RootNamespace };
             namespaceField.RegisterValueChangedCallback(evt =>
             {
                 _options.RootNamespace = evt.newValue;
@@ -654,7 +676,7 @@ namespace {ns}
             });
             formCard.Add(namespaceField);
 
-            var folderField = new TextField("脚本输出目录 (Assets/...)") { value = _options.OutputFolder };
+            var folderField = new TextField(L("脚本输出目录 (Assets/...)", "Script Output Folder (Assets/...)")) { value = _options.OutputFolder };
             folderField.RegisterValueChangedCallback(evt =>
             {
                 _options.OutputFolder = evt.newValue;
@@ -662,7 +684,7 @@ namespace {ns}
             });
             formCard.Add(folderField);
 
-            var sceneFolderField = new TextField("启动场景目录 (Assets/...)") { value = _options.SceneOutputFolder };
+            var sceneFolderField = new TextField(L("启动场景目录 (Assets/...)", "Start Scene Folder (Assets/...)")) { value = _options.SceneOutputFolder };
             sceneFolderField.RegisterValueChangedCallback(evt =>
             {
                 _options.SceneOutputFolder = evt.newValue;
@@ -670,7 +692,7 @@ namespace {ns}
             });
             formCard.Add(sceneFolderField);
 
-            var playableToggle = new Toggle("自动创建并打开可直接点 Play 的演示场景（推荐）") { value = _options.CreatePlayableScene };
+            var playableToggle = new Toggle(L("自动创建并打开可直接点 Play 的演示场景（推荐）", "Auto-create and open a playable demo scene (Recommended)")) { value = _options.CreatePlayableScene };
             playableToggle.style.marginTop = 8;
             playableToggle.RegisterValueChangedCallback(evt =>
             {
@@ -679,7 +701,7 @@ namespace {ns}
             });
             formCard.Add(playableToggle);
 
-            var includePanelToggle = new Toggle("同时生成 StellarUIPanel 首屏面板模板") { value = _options.IncludeHomePanel };
+            var includePanelToggle = new Toggle(L("同时生成 StellarUIPanel 首屏面板模板", "Also generate StellarUIPanel home panel template")) { value = _options.IncludeHomePanel };
             includePanelToggle.RegisterValueChangedCallback(evt =>
             {
                 _options.IncludeHomePanel = evt.newValue;
@@ -687,7 +709,7 @@ namespace {ns}
             });
             formCard.Add(includePanelToggle);
 
-            var hotUpdateToggle = new Toggle("启用热更项目模板注释 (YooAsset + HybridCLR)") { value = _options.UseHotUpdateTemplate };
+            var hotUpdateToggle = new Toggle(L("启用热更项目模板注释 (YooAsset + HybridCLR)", "Include hot-update template comments (YooAsset + HybridCLR)")) { value = _options.UseHotUpdateTemplate };
             hotUpdateToggle.RegisterValueChangedCallback(evt =>
             {
                 _options.UseHotUpdateTemplate = evt.newValue;
@@ -695,13 +717,13 @@ namespace {ns}
             });
             formCard.Add(hotUpdateToggle);
 
-            var overwriteToggle = new Toggle("覆盖已存在的同名文件") { value = _options.OverwriteExisting };
+            var overwriteToggle = new Toggle(L("覆盖已存在的同名文件", "Overwrite existing files with the same name")) { value = _options.OverwriteExisting };
             overwriteToggle.RegisterValueChangedCallback(evt => _options.OverwriteExisting = evt.newValue);
             formCard.Add(overwriteToggle);
             root.Add(formCard);
 
             VisualElement actionCard = CreateCard();
-            actionCard.Add(CreateHeading("输出预览与生成"));
+            actionCard.Add(CreateHeading(L("输出预览与生成", "Output Preview & Generation")));
 
             _previewLabel = new Label
             {
@@ -718,7 +740,7 @@ namespace {ns}
 
             var generateButton = new Button(OnClickGenerate)
             {
-                text = "一键生成新项目骨架",
+                text = L("一键生成新项目骨架", "Generate Project Scaffold"),
                 style =
                 {
                     height = 36,
@@ -753,7 +775,7 @@ namespace {ns}
 
             if (!ProjectSetupScaffolder.TryValidateOptions(_options, out string folder, out string error))
             {
-                _previewLabel.text = $"配置提示: {error}";
+                _previewLabel.text = L("配置提示: {0}", "Configuration Error: {0}", error);
                 _previewLabel.style.color = new Color(1.0f, 0.62f, 0.56f);
                 return;
             }
@@ -761,7 +783,7 @@ namespace {ns}
             string projectName = _options.ProjectName.Trim();
             string sceneFolder = _options.SceneOutputFolder.Trim().Replace('\\', '/').TrimEnd('/');
             var sb = new StringBuilder();
-            sb.AppendLine("将生成以下文件：");
+            sb.AppendLine(L("将生成以下文件：", "Files to be generated:"));
             sb.AppendLine($"• {folder}/{projectName}App.cs");
             sb.AppendLine($"• {folder}/{projectName}Bootstrap.cs");
             if (_options.IncludeHomePanel)
@@ -771,7 +793,10 @@ namespace {ns}
 
             if (_options.CreatePlayableScene)
             {
-                sb.AppendLine($"• {sceneFolder}/{projectName}Start.unity（脚本编译完成后自动装配并打开，点 Play 即可运行）");
+                sb.AppendLine(L(
+                    "• {0}/{1}Start.unity（脚本编译完成后自动装配并打开，点 Play 即可运行）",
+                    "• {0}/{1}Start.unity (auto-created and opened after compile; press Play to run)",
+                    sceneFolder, projectName));
             }
 
             _previewLabel.text = sb.ToString().TrimEnd();
@@ -784,25 +809,28 @@ namespace {ns}
             if (!result.Success)
             {
                 _statusLabel.style.color = new Color(1.0f, 0.55f, 0.50f);
-                _statusLabel.text = $"生成失败: {result.ErrorMessage}";
+                _statusLabel.text = L("生成失败: {0}", "Generation failed: {0}", result.ErrorMessage);
                 return;
             }
 
             var sb = new StringBuilder();
-            sb.AppendLine($"生成完成：新建 {result.CreatedFiles.Count} 个，跳过 {result.SkippedFiles.Count} 个。");
+            sb.AppendLine(L("生成完成：新建 {0} 个，跳过 {1} 个。", "Done: {0} created, {1} skipped.", result.CreatedFiles.Count, result.SkippedFiles.Count));
             for (int i = 0; i < result.CreatedFiles.Count; i++)
             {
-                sb.AppendLine($"[已创建] {result.CreatedFiles[i]}");
+                sb.AppendLine(L("[已创建] {0}", "[Created] {0}", result.CreatedFiles[i]));
             }
 
             for (int i = 0; i < result.SkippedFiles.Count; i++)
             {
-                sb.AppendLine($"[已跳过] {result.SkippedFiles[i]}");
+                sb.AppendLine(L("[已跳过] {0}", "[Skipped] {0}", result.SkippedFiles[i]));
             }
 
             if (result.SceneQueued)
             {
-                sb.AppendLine($"[自动装配] 编译完成后将自动创建并打开 {result.PendingScenePath}，随后直接点击 Play 即可体验！");
+                sb.AppendLine(L(
+                    "[自动装配] 编译完成后将自动创建并打开 {0}，随后直接点击 Play 即可体验！",
+                    "[Auto Setup] {0} will be created and opened after script compilation — press Play to try it!",
+                    result.PendingScenePath));
             }
 
             _statusLabel.style.color = new Color(0.65f, 0.92f, 0.72f);

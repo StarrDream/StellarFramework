@@ -44,7 +44,7 @@ namespace StellarFramework.Editor
                 }
             };
 
-            _rootFolderField = new TextField("根目录")
+            _rootFolderField = new TextField(ToolsHubLocalization.T("根目录", "Root Folder"))
             {
                 value = _rootFolder,
                 isReadOnly = true
@@ -52,9 +52,9 @@ namespace StellarFramework.Editor
             root.Add(_rootFolderField);
 
             VisualElement rootActions = CreateRow();
-            rootActions.Add(CreateButton("选择目录", () =>
+            rootActions.Add(CreateButton(ToolsHubLocalization.T("选择目录", "Select Folder"), () =>
             {
-                string path = EditorUtility.OpenFolderPanel("选择根目录", _rootFolder, "");
+                string path = EditorUtility.OpenFolderPanel(ToolsHubLocalization.T("选择根目录", "Select Root Folder"), _rootFolder, "");
                 if (!string.IsNullOrEmpty(path))
                 {
                     _rootFolder = path;
@@ -63,14 +63,14 @@ namespace StellarFramework.Editor
                     RefreshFolderListView();
                 }
             }));
-            rootActions.Add(CreateButton("刷新", () =>
+            rootActions.Add(CreateButton(ToolsHubLocalization.T("刷新", "Refresh"), () =>
             {
                 RefreshSubFolders();
                 RefreshFolderListView();
             }));
             root.Add(rootActions);
 
-            root.Add(new Label("文件类型")
+            root.Add(new Label(ToolsHubLocalization.T("文件类型", "File Types"))
             {
                 style =
                 {
@@ -88,7 +88,7 @@ namespace StellarFramework.Editor
             fileTypeRow.Add(CreateToggle(".meta", _includeMeta, value => _includeMeta = value));
             root.Add(fileTypeRow);
 
-            root.Add(new Label("压缩策略")
+            root.Add(new Label(ToolsHubLocalization.T("压缩策略", "Compression Strategy"))
             {
                 style =
                 {
@@ -97,14 +97,18 @@ namespace StellarFramework.Editor
                 }
             });
 
-            root.Add(CreateToggle("基础压缩 (合并空行 + Markdown 格式)", _optimizeForContext, value => _optimizeForContext = value));
+            root.Add(CreateToggle(ToolsHubLocalization.T("基础压缩 (合并空行 + Markdown 格式)", "Basic Compression (Collapse Blank Lines + Markdown)"), _optimizeForContext, value => _optimizeForContext = value));
 
             VisualElement optimizeRow = CreateRow();
-            optimizeRow.Add(CreateToggle("移除注释", _removeComments, value => _removeComments = value));
-            optimizeRow.Add(CreateToggle("移除缩进", _removeIndentation, value => _removeIndentation = value));
+            optimizeRow.Add(CreateToggle(ToolsHubLocalization.T("移除注释", "Remove Comments"), _removeComments, value => _removeComments = value));
+            optimizeRow.Add(CreateToggle(ToolsHubLocalization.T("移除缩进", "Remove Indentation"), _removeIndentation, value => _removeIndentation = value));
             root.Add(optimizeRow);
 
-            root.Add(new HelpBox("复制前请确认 IDE 已保存代码文件。会跳过大于 500KB 的文件，并按当前过滤与压缩策略输出。", HelpBoxMessageType.Info));
+            root.Add(new HelpBox(
+                ToolsHubLocalization.T(
+                    "复制前请确认 IDE 已保存代码文件。会跳过大于 500KB 的文件，并按当前过滤与压缩策略输出。",
+                    "Make sure code files are saved in your IDE before copying. Files larger than 500KB are skipped, and output follows the active filter and compression settings."),
+                HelpBoxMessageType.Info));
 
             _folderCountLabel = new Label();
             _folderCountLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
@@ -122,18 +126,18 @@ namespace StellarFramework.Editor
             root.Add(_folderListView);
 
             VisualElement actionRow = CreateRow();
-            actionRow.Add(CreateButton("全选", () =>
+            actionRow.Add(CreateButton(ToolsHubLocalization.T("全选", "Select All"), () =>
             {
                 _selectedFolders.UnionWith(_subFolders);
                 RefreshFolderListView();
             }));
-            actionRow.Add(CreateButton("清空", () =>
+            actionRow.Add(CreateButton(ToolsHubLocalization.T("清空", "Clear"), () =>
             {
                 _selectedFolders.Clear();
                 RefreshFolderListView();
             }));
 
-            _copyButton = CreateButton("复制到剪贴板", CopySelectedFoldersToClipboard);
+            _copyButton = CreateButton(ToolsHubLocalization.T("复制到剪贴板", "Copy to Clipboard"), CopySelectedFoldersToClipboard);
             actionRow.Add(_copyButton);
             root.Add(actionRow);
 
@@ -152,16 +156,16 @@ namespace StellarFramework.Editor
         private void DrawHeader()
         {
             EditorGUILayout.Space(8);
-            EditorGUILayout.LabelField("根目录设置", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("根目录设置", "Root Folder Settings"), EditorStyles.boldLabel);
 
             using (new GUILayout.HorizontalScope())
             {
-                string displayPath = string.IsNullOrEmpty(_rootFolder) ? "未选择..." : _rootFolder;
+                string displayPath = string.IsNullOrEmpty(_rootFolder) ? ToolsHubLocalization.T("未选择...", "Not selected...") : _rootFolder;
                 EditorGUILayout.TextField(displayPath, EditorStyles.textField);
 
-                if (GUILayout.Button("选择目录", GUILayout.Width(80)))
+                if (GUILayout.Button(ToolsHubLocalization.T("选择目录", "Select Folder"), GUILayout.Width(96)))
                 {
-                    var path = EditorUtility.OpenFolderPanel("选择根目录", _rootFolder, "");
+                    var path = EditorUtility.OpenFolderPanel(ToolsHubLocalization.T("选择根目录", "Select Root Folder"), _rootFolder, "");
                     if (!string.IsNullOrEmpty(path))
                     {
                         _rootFolder = path;
@@ -169,7 +173,7 @@ namespace StellarFramework.Editor
                     }
                 }
 
-                if (GUILayout.Button("刷新", GUILayout.Width(60)))
+                if (GUILayout.Button(ToolsHubLocalization.T("刷新", "Refresh"), GUILayout.Width(64)))
                 {
                     RefreshSubFolders();
                 }
@@ -179,11 +183,11 @@ namespace StellarFramework.Editor
         private void DrawFilters()
         {
             EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField("输出配置", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("输出配置", "Output Settings"), EditorStyles.boldLabel);
 
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                GUILayout.Label("文件类型:", EditorStyles.miniLabel);
+                GUILayout.Label(ToolsHubLocalization.T("文件类型:", "File Types:"), EditorStyles.miniLabel);
                 using (new GUILayout.HorizontalScope())
                 {
                     _includeCs = EditorGUILayout.ToggleLeft(".cs", _includeCs, GUILayout.Width(60));
@@ -195,23 +199,23 @@ namespace StellarFramework.Editor
                 }
 
                 GUILayout.Space(5);
-                GUILayout.Label("压缩策略 (上下文优化):", EditorStyles.boldLabel);
+                GUILayout.Label(ToolsHubLocalization.T("压缩策略 (上下文优化):", "Compression Strategy (Context Optimization):"), EditorStyles.boldLabel);
 
-                _optimizeForContext = EditorGUILayout.ToggleLeft("基础压缩 (合并空行 + Markdown 格式)", _optimizeForContext);
+                _optimizeForContext = EditorGUILayout.ToggleLeft(ToolsHubLocalization.T("基础压缩 (合并空行 + Markdown 格式)", "Basic Compression (Collapse Blank Lines + Markdown)"), _optimizeForContext);
 
                 if (_optimizeForContext)
                 {
                     using (new GUILayout.HorizontalScope())
                     {
                         GUILayout.Space(20);
-                        _removeComments = EditorGUILayout.ToggleLeft("移除注释 (//...)", _removeComments, GUILayout.Width(140));
-                        _removeIndentation = EditorGUILayout.ToggleLeft("移除缩进 (扁平化)", _removeIndentation, GUILayout.Width(140));
+                        _removeComments = EditorGUILayout.ToggleLeft(ToolsHubLocalization.T("移除注释 (//...)", "Remove Comments (//...)"), _removeComments, GUILayout.Width(170));
+                        _removeIndentation = EditorGUILayout.ToggleLeft(ToolsHubLocalization.T("移除缩进 (扁平化)", "Remove Indentation (Flatten)"), _removeIndentation, GUILayout.Width(190));
                     }
 
-                    string tips = "当前策略预估效果：\n";
-                    if (!_removeComments && !_removeIndentation) tips += "• 保留原始格式，仅去除多余空行。";
-                    if (_removeComments) tips += "• 移除所有注释，节省约 20% Token。\n";
-                    if (_removeIndentation) tips += "• 移除行首空格，节省约 15% Token，同时保留基础可读性。";
+                    string tips = ToolsHubLocalization.T("当前策略预估效果：\n", "Estimated effect of current strategy:\n");
+                    if (!_removeComments && !_removeIndentation) tips += ToolsHubLocalization.T("• 保留原始格式，仅去除多余空行。", "• Keeps original formatting and only collapses redundant blank lines.");
+                    if (_removeComments) tips += ToolsHubLocalization.T("• 移除所有注释，节省约 20% Token。\n", "• Removes all comments, saving ~20% tokens.\n");
+                    if (_removeIndentation) tips += ToolsHubLocalization.T("• 移除行首空格，节省约 15% Token，同时保留基础可读性。", "• Removes leading indentation, saving ~15% tokens while preserving basic readability.");
 
                     EditorGUILayout.HelpBox(tips, MessageType.Info);
                 }
@@ -221,13 +225,13 @@ namespace StellarFramework.Editor
         private void DrawFolderList()
         {
             EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField($"子目录列表 ({_selectedFolders.Count}/{_subFolders.Count})", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("子目录列表 ({0}/{1})", "Subfolders ({0}/{1})", _selectedFolders.Count, _subFolders.Count), EditorStyles.boldLabel);
 
             _scroll = EditorGUILayout.BeginScrollView(_scroll, EditorStyles.helpBox);
 
             if (_subFolders.Count == 0)
             {
-                EditorGUILayout.LabelField("无子目录或未选择根目录", EditorStyles.centeredGreyMiniLabel);
+                EditorGUILayout.LabelField(ToolsHubLocalization.T("无子目录或未选择根目录", "No subfolders or root folder not selected"), EditorStyles.centeredGreyMiniLabel);
             }
 
             for (int i = 0; i < _subFolders.Count; i++)
@@ -255,20 +259,21 @@ namespace StellarFramework.Editor
             EditorGUILayout.Space(8);
             using (new GUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("全选", GUILayout.Height(30)))
+                if (GUILayout.Button(ToolsHubLocalization.T("全选", "Select All"), GUILayout.Height(30)))
                 {
                     _selectedFolders.UnionWith(_subFolders);
                 }
 
-                if (GUILayout.Button("清空", GUILayout.Height(30)))
+                if (GUILayout.Button(ToolsHubLocalization.T("清空", "Clear"), GUILayout.Height(30)))
                 {
                     _selectedFolders.Clear();
                 }
 
                 GUI.enabled = _selectedFolders.Count > 0 && Directory.Exists(_rootFolder);
 
-                string btnLabel = "复制到剪贴板";
-                if (_optimizeForContext) btnLabel += " (已压缩)";
+                string btnLabel = _optimizeForContext
+                    ? ToolsHubLocalization.T("复制到剪贴板 (已压缩)", "Copy to Clipboard (Compressed)")
+                    : ToolsHubLocalization.T("复制到剪贴板", "Copy to Clipboard");
 
                 if (GUILayout.Button(btnLabel, GUILayout.Height(30)))
                 {
@@ -293,7 +298,11 @@ namespace StellarFramework.Editor
 
         private void CopySelectedFoldersToClipboard()
         {
-            if (!EditorUtility.DisplayDialog("准备复制", "请确认所有代码文件已在 IDE (VS/Rider) 中保存。\n未保存的修改无法被读取。", "已保存，继续", "取消"))
+            if (!EditorUtility.DisplayDialog(
+                ToolsHubLocalization.T("准备复制", "Ready to Copy"),
+                ToolsHubLocalization.T("请确认所有代码文件已在 IDE (VS/Rider) 中保存。\n未保存的修改无法被读取。", "Please ensure all code files are saved in your IDE (VS/Rider).\nUnsaved changes cannot be read."),
+                ToolsHubLocalization.T("已保存，继续", "Saved, Continue"),
+                ToolsHubLocalization.T("取消", "Cancel")))
             {
                 return;
             }
@@ -310,7 +319,10 @@ namespace StellarFramework.Editor
                 foreach (var folder in _selectedFolders)
                 {
                     folderIndex++;
-                    EditorUtility.DisplayProgressBar("处理中", $"扫描目录: {Path.GetFileName(folder)}", (float)folderIndex / _selectedFolders.Count);
+                    EditorUtility.DisplayProgressBar(
+                        ToolsHubLocalization.T("处理中", "Processing"),
+                        ToolsHubLocalization.T("扫描目录: {0}", "Scanning folder: {0}", Path.GetFileName(folder)),
+                        (float)folderIndex / _selectedFolders.Count);
 
                     var files = Directory.GetFiles(folder, "*.*", SearchOption.AllDirectories);
 
@@ -369,11 +381,11 @@ namespace StellarFramework.Editor
 
                 Debug.Log($"--------------------------------------------------");
 
-                Notify($"复制成功: {totalLength} 字符");
+                Notify(ToolsHubLocalization.T("复制成功: {0} 字符", "Copied: {0} characters", totalLength));
             }
             else
             {
-                Notify("未找到文件");
+                Notify(ToolsHubLocalization.T("未找到文件", "No files found"));
             }
         }
 
@@ -452,14 +464,14 @@ namespace StellarFramework.Editor
         {
             if (_folderCountLabel != null)
             {
-                _folderCountLabel.text = $"子目录列表 ({_selectedFolders.Count}/{_subFolders.Count})";
+                _folderCountLabel.text = ToolsHubLocalization.T("子目录列表 ({0}/{1})", "Subfolders ({0}/{1})", _selectedFolders.Count, _subFolders.Count);
             }
 
             if (_copyButton != null)
             {
-                string buttonText = "复制到剪贴板";
-                if (_optimizeForContext) buttonText += " (已压缩)";
-                _copyButton.text = buttonText;
+                _copyButton.text = _optimizeForContext
+                    ? ToolsHubLocalization.T("复制到剪贴板 (已压缩)", "Copy to Clipboard (Compressed)")
+                    : ToolsHubLocalization.T("复制到剪贴板", "Copy to Clipboard");
                 _copyButton.SetEnabled(_selectedFolders.Count > 0 && Directory.Exists(_rootFolder));
             }
 
@@ -472,7 +484,7 @@ namespace StellarFramework.Editor
 
             if (_subFolders.Count == 0)
             {
-                _folderListView.Add(new Label("无子目录或未选择根目录"));
+                _folderListView.Add(new Label(ToolsHubLocalization.T("无子目录或未选择根目录", "No subfolders or root folder not selected")));
                 return;
             }
 

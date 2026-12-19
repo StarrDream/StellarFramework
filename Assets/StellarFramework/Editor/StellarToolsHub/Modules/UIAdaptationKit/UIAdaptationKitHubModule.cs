@@ -29,7 +29,8 @@ namespace StellarFramework.Editor.Modules
 
         public override string Icon => "d_RectTransformBlueprint";
         public override string Description =>
-            "独立 UI 多尺寸适配：Safe Area、Cutout 精确避让、自动降级、Aspect Breakpoint、屏幕预览与布局风险检查。";
+            L("独立 UI 多尺寸适配：Safe Area、Cutout 精确避让、自动降级、Aspect Breakpoint、屏幕预览与布局风险检查。",
+                "Standalone multi-resolution UI adaptation: Safe Area, precise cutout avoidance, automatic fallback, Aspect Breakpoints, device preview, and layout risk validation.");
 
         public override void OnSelectionChange()
         {
@@ -50,9 +51,9 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawProfileSection()
         {
-            Section("Adaptation Profile");
+            Section(L("适配配置 (Adaptation Profile)", "Adaptation Profile"));
             _profile = (UIAdaptationProfile)EditorGUILayout.ObjectField(
-                "Profile",
+                L("配置文件", "Profile"),
                 _profile,
                 typeof(UIAdaptationProfile),
                 false);
@@ -60,28 +61,29 @@ namespace StellarFramework.Editor.Modules
             if (_profile == null)
             {
                 EditorGUILayout.HelpBox(
-                    "创建 UIAdaptationProfile 后可配置设计分辨率、默认 Match、Safe Area 与 Aspect Breakpoints。",
+                    L("创建 UIAdaptationProfile 后可配置设计分辨率、默认 Match、Safe Area 与 Aspect Breakpoints。",
+                        "Create a UIAdaptationProfile to configure design resolution, default Match, Safe Area, and Aspect Breakpoints."),
                     MessageType.Info);
-                if (PrimaryButton("创建推荐 Adaptation Profile", GUILayout.Height(28)))
+                if (PrimaryButton(L("创建推荐 Adaptation Profile", "Create Recommended Adaptation Profile"), GUILayout.Height(28)))
                 {
                     CreateRecommendedProfile();
                 }
                 return;
             }
 
-            EditorGUILayout.LabelField("Design Resolution", _profile.DesignResolution.ToString());
+            EditorGUILayout.LabelField(L("设计分辨率", "Design Resolution"), _profile.DesignResolution.ToString());
             EditorGUILayout.LabelField(
-                "Default Match",
+                L("默认 Match", "Default Match"),
                 _profile.DefaultMatchWidthOrHeight.ToString("0.00"));
             EditorGUILayout.LabelField(
-                "Safe Area",
-                _profile.ApplySafeArea ? "Enabled" : "Disabled");
-            EditorGUILayout.LabelField("Breakpoints", _profile.Breakpoints.Count.ToString());
+                L("安全区 (Safe Area)", "Safe Area"),
+                _profile.ApplySafeArea ? L("已启用", "Enabled") : L("已禁用", "Disabled"));
+            EditorGUILayout.LabelField(L("断点数量", "Breakpoints"), _profile.Breakpoints.Count.ToString());
         }
 
         private void DrawPreviewSection()
         {
-            Section("Device Preview");
+            Section(L("设备预览 (Device Preview)", "Device Preview"));
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("16:9"))
@@ -96,47 +98,47 @@ namespace StellarFramework.Editor.Modules
                 {
                     SetPreview(2048, 1536);
                 }
-                if (GUILayout.Button("19.5:9 Portrait"))
+                if (GUILayout.Button(L("19.5:9 竖屏", "19.5:9 Portrait")))
                 {
                     SetPreview(1170, 2532);
                 }
             }
 
-            _previewWidth = Mathf.Max(1, EditorGUILayout.IntField("Width", _previewWidth));
-            _previewHeight = Mathf.Max(1, EditorGUILayout.IntField("Height", _previewHeight));
+            _previewWidth = Mathf.Max(1, EditorGUILayout.IntField(L("宽度", "Width"), _previewWidth));
+            _previewHeight = Mathf.Max(1, EditorGUILayout.IntField(L("高度", "Height"), _previewHeight));
             _safeInsets = EditorGUILayout.Vector4Field(
-                new GUIContent("Safe Insets L/B/R/T"),
+                new GUIContent(L("安全区内边距 左/下/右/上", "Safe Insets L/B/R/T")),
                 _safeInsets);
 
             EditorGUILayout.Space(4f);
-            EditorGUILayout.LabelField("Cutout Preview", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(L("挖孔/刘海预览 (Cutout Preview)", "Cutout Preview"), EditorStyles.boldLabel);
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("None"))
+                if (GUILayout.Button(L("无", "None")))
                 {
                     _previewCutoutEnabled = false;
                 }
-                if (GUILayout.Button("Center Punch"))
+                if (GUILayout.Button(L("居中挖孔", "Center Punch")))
                 {
                     SetCutoutPreset(0.50f, 0.94f, 0.08f, 0.06f);
                 }
-                if (GUILayout.Button("Dynamic Island"))
+                if (GUILayout.Button(L("灵动岛", "Dynamic Island")))
                 {
                     SetCutoutPreset(0.50f, 0.92f, 0.24f, 0.07f);
                 }
-                if (GUILayout.Button("Left Punch"))
+                if (GUILayout.Button(L("左侧挖孔", "Left Punch")))
                 {
                     SetCutoutPreset(0.10f, 0.94f, 0.08f, 0.06f);
                 }
             }
 
             _previewCutoutEnabled = EditorGUILayout.Toggle(
-                "Enable Simulated Cutout",
+                L("启用模拟挖孔", "Enable Simulated Cutout"),
                 _previewCutoutEnabled);
             if (_previewCutoutEnabled)
             {
                 Vector4 cutout = EditorGUILayout.Vector4Field(
-                    new GUIContent("Cutout X/Y/W/H (px)"),
+                    new GUIContent(L("挖孔区域 X/Y/W/H (px)", "Cutout X/Y/W/H (px)")),
                     new Vector4(
                         _previewCutout.x,
                         _previewCutout.y,
@@ -156,7 +158,7 @@ namespace StellarFramework.Editor.Modules
 
             UIAdaptationBreakpoint breakpoint =
                 _profile.ResolveBreakpoint(_previewWidth, _previewHeight, out float match);
-            string breakpointName = breakpoint == null ? "(Default)" : breakpoint.Id;
+            string breakpointName = breakpoint == null ? L("(默认)", "(Default)") : breakpoint.Id;
             float shapeAspect = UIAdaptationProfile.CalculateShapeAspect(
                 _previewWidth,
                 _previewHeight);
@@ -164,8 +166,12 @@ namespace StellarFramework.Editor.Modules
                 _previewWidth,
                 _previewHeight);
             EditorGUILayout.HelpBox(
-                $"Shape Aspect={shapeAspect:0.###}  Orientation={orientation}  " +
-                $"Breakpoint={breakpointName}  Match={match:0.00}",
+                L("长宽比={0:0.###}  方向={1}  断点={2}  Match={3:0.00}",
+                    "Shape Aspect={0:0.###}  Orientation={1}  Breakpoint={2}  Match={3:0.00}",
+                    shapeAspect,
+                    orientation,
+                    breakpointName,
+                    match),
                 MessageType.Info);
 
             Rect safeArea = BuildPreviewSafeArea();
@@ -176,23 +182,23 @@ namespace StellarFramework.Editor.Modules
                 safeArea.xMax / _previewWidth,
                 safeArea.yMax / _previewHeight);
             EditorGUILayout.LabelField(
-                "SafeArea Anchors",
+                L("SafeArea 锚点", "SafeArea Anchors"),
                 $"{anchorMin.x:0.###},{anchorMin.y:0.###} -> {anchorMax.x:0.###},{anchorMax.y:0.###}");
             EditorGUILayout.LabelField(
-                "Simulated Cutouts",
-                _previewCutoutEnabled ? _previewCutout.ToString() : "(None)");
+                L("模拟挖孔区域", "Simulated Cutouts"),
+                _previewCutoutEnabled ? _previewCutout.ToString() : L("(无)", "(None)"));
         }
 
         private void DrawControllerSection()
         {
-            Section("UIRoot");
-            if (PrimaryButton("一键创建独立 UIAdaptation Root", GUILayout.Height(30)))
+            Section(L("UIRoot 配置", "UIRoot"));
+            if (PrimaryButton(L("一键创建独立 UIAdaptation Root", "Create Standalone UIAdaptation Root"), GUILayout.Height(30)))
             {
                 CreateStandaloneAdaptationRoot();
             }
 
             _targetRoot = (GameObject)EditorGUILayout.ObjectField(
-                "Target Root",
+                L("目标根节点", "Target Root"),
                 _targetRoot,
                 typeof(GameObject),
                 true);
@@ -206,37 +212,44 @@ namespace StellarFramework.Editor.Modules
             CanvasScaler scaler = _targetRoot.GetComponent<CanvasScaler>();
             RectTransform[] safeAreaRoots = FindSafeAreaRoots(_targetRoot.transform);
 
-            EditorGUILayout.LabelField("CanvasScaler", scaler == null ? "Missing" : "OK");
+            EditorGUILayout.LabelField("CanvasScaler", scaler == null ? L("缺失", "Missing") : L("正常", "OK"));
             EditorGUILayout.LabelField(
-                "Adaptation Controller",
-                controller == null ? "Missing" : "OK");
+                L("适配控制器", "Adaptation Controller"),
+                controller == null ? L("缺失", "Missing") : L("正常", "OK"));
             EditorGUILayout.LabelField(
-                "SafeArea Roots",
+                L("SafeArea 根节点", "SafeArea Roots"),
                 safeAreaRoots.Length == 0
-                    ? "Missing"
+                    ? L("缺失", "Missing")
                     : string.Join(", ", safeAreaRoots.Select(root => BuildPath(_targetRoot.transform, root))));
 
             UICutoutAwareLayout[] avoidanceLayouts =
                 _targetRoot.GetComponentsInChildren<UICutoutAwareLayout>(true);
-            EditorGUILayout.LabelField("Display Avoidance", avoidanceLayouts.Length.ToString());
+            EditorGUILayout.LabelField(L("避让布局组件", "Display Avoidance"), avoidanceLayouts.Length.ToString());
             foreach (UICutoutAwareLayout avoidance in avoidanceLayouts)
             {
                 EditorGUILayout.LabelField(
                     BuildPath(_targetRoot.transform, avoidance.transform),
-                    $"Mode={avoidance.Mode} / Fallback={avoidance.Fallback} / Effective={avoidance.EffectiveMode}");
+                    L("模式={0} / 降级={1} / 生效={2}",
+                        "Mode={0} / Fallback={1} / Effective={2}",
+                        avoidance.Mode,
+                        avoidance.Fallback,
+                        avoidance.EffectiveMode));
             }
 
             if (avoidanceLayouts.Length > 0)
             {
                 EditorGUILayout.HelpBox(
-                    "UI 作者只选择设计意图：SafeArea=整块避让，PreciseCutout=仅避危险区。生产环境推荐 Fallback=Automatic。",
+                    L("UI 作者只选择设计意图：SafeArea=整块避让，PreciseCutout=仅避危险区。生产环境推荐 Fallback=Automatic。",
+                        "UI authors only choose design intent: SafeArea = full safe-area inset, PreciseCutout = avoid hazard zones only. Fallback=Automatic is recommended for production."),
                     MessageType.Info);
             }
 
             using (new EditorGUI.DisabledScope(_profile == null || scaler == null))
             {
                 if (PrimaryButton(
-                        controller == null ? "添加并配置 Adaptation Controller" : "更新 Controller 配置",
+                        controller == null
+                            ? L("添加并配置 Adaptation Controller", "Add & Configure Adaptation Controller")
+                            : L("更新 Controller 配置", "Update Controller Configuration"),
                         GUILayout.Height(30)))
                 {
                     if (controller == null)
@@ -251,7 +264,7 @@ namespace StellarFramework.Editor.Modules
                     EditorUtility.SetDirty(controller);
                 }
 
-                if (GUILayout.Button("应用当前 Preview 到选中 UIRoot", GUILayout.Height(26)))
+                if (GUILayout.Button(L("应用当前 Preview 到选中 UIRoot", "Apply Current Preview to Selected UIRoot"), GUILayout.Height(26)))
                 {
                     if (controller == null)
                     {
@@ -290,18 +303,19 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawLayoutVariantSection()
         {
-            Section("Layout Variant");
+            Section(L("布局变体 (Layout Variant)", "Layout Variant"));
             EditorGUILayout.HelpBox(
-                "Breakpoint 只决定何时切换；具体 Tablet / Tall / Landscape 布局由设计师调整后 Capture。Runtime 仅在 Breakpoint 变化时应用一次快照。",
+                L("Breakpoint 只决定何时切换；具体 Tablet / Tall / Landscape 布局由设计师调整后 Capture。Runtime 仅在 Breakpoint 变化时应用一次快照。",
+                    "Breakpoints only decide when to switch; concrete Tablet / Tall / Landscape layouts are adjusted by designers and captured. At runtime, snapshots are applied once when the breakpoint changes."),
                 MessageType.Info);
 
             _variantRoot = (RectTransform)EditorGUILayout.ObjectField(
-                "Variant Root",
+                L("变体根节点", "Variant Root"),
                 _variantRoot,
                 typeof(RectTransform),
                 true);
             _variantBreakpointId = EditorGUILayout.TextField(
-                "Breakpoint ID",
+                L("断点 ID", "Breakpoint ID"),
                 _variantBreakpointId);
 
             if (_variantRoot == null && _targetRoot != null)
@@ -311,7 +325,7 @@ namespace StellarFramework.Editor.Modules
 
             using (new EditorGUI.DisabledScope(_variantRoot == null || _targetRoot == null))
             {
-                if (PrimaryButton("Capture 当前布局", GUILayout.Height(30)))
+                if (PrimaryButton(L("捕获当前布局", "Capture Current Layout"), GUILayout.Height(30)))
                 {
                     CaptureLayoutVariant();
                 }
@@ -325,20 +339,20 @@ namespace StellarFramework.Editor.Modules
             UILayoutVariant layout = _variantRoot.GetComponent<UILayoutVariant>();
             if (layout == null)
             {
-                EditorGUILayout.LabelField("Variant Component", "Missing");
+                EditorGUILayout.LabelField(L("变体组件", "Variant Component"), L("缺失", "Missing"));
                 return;
             }
 
             EditorGUILayout.LabelField(
-                "Captured Variants",
+                L("已捕获变体", "Captured Variants"),
                 layout.Variants.Count == 0
-                    ? "(None)"
+                    ? L("(无)", "(None)")
                     : string.Join(", ", layout.Variants
                         .Where(item => item != null)
                         .Select(item => item.BreakpointId)));
             using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(_variantBreakpointId)))
             {
-                if (GUILayout.Button("应用该 Variant 预览", GUILayout.Height(26)))
+                if (GUILayout.Button(L("应用该 Variant 预览", "Preview This Variant"), GUILayout.Height(26)))
                 {
                     Undo.RegisterFullObjectHierarchyUndo(
                         _variantRoot.gameObject,
@@ -346,9 +360,9 @@ namespace StellarFramework.Editor.Modules
                     if (!layout.ApplyVariant(_variantBreakpointId))
                     {
                         EditorUtility.DisplayDialog(
-                            "UIKit Layout Variant",
-                            $"未找到 Breakpoint '{_variantBreakpointId}' 的布局快照。",
-                            "确定");
+                            L("UIKit 布局变体", "UIKit Layout Variant"),
+                            L("未找到 Breakpoint '{0}' 的布局快照。", "No layout snapshot found for Breakpoint '{0}'.", _variantBreakpointId),
+                            L("确定", "OK"));
                     }
                 }
             }
@@ -379,10 +393,10 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawValidationSection()
         {
-            Section("Validator");
+            Section(L("风险检查 (Validator)", "Validator"));
             using (new EditorGUI.DisabledScope(_targetRoot == null || _profile == null))
             {
-                if (GUILayout.Button("检查当前 UIRoot / Panel", GUILayout.Height(28)))
+                if (GUILayout.Button(L("检查当前 UIRoot / Panel", "Validate Selected UIRoot / Panel"), GUILayout.Height(28)))
                 {
                     RunValidation();
                 }
@@ -390,7 +404,9 @@ namespace StellarFramework.Editor.Modules
 
             if (_validationIssues.Count == 0)
             {
-                EditorGUILayout.HelpBox("暂无检查结果或未发现明显适配风险。", MessageType.Info);
+                EditorGUILayout.HelpBox(
+                    L("暂无检查结果或未发现明显适配风险。", "No validation results yet, or no obvious adaptation risks detected."),
+                    MessageType.Info);
                 return;
             }
 
@@ -416,18 +432,21 @@ namespace StellarFramework.Editor.Modules
             CanvasScaler scaler = _targetRoot.GetComponent<CanvasScaler>();
             if (scaler == null)
             {
-                _validationIssues.Add("UIRoot 缺少 CanvasScaler。");
+                _validationIssues.Add(L("UIRoot 缺少 CanvasScaler。", "UIRoot is missing a CanvasScaler."));
             }
             else if (scaler.uiScaleMode != CanvasScaler.ScaleMode.ScaleWithScreenSize)
             {
-                _validationIssues.Add("CanvasScaler 不是 ScaleWithScreenSize，无法按 Profile 进行一致适配。");
+                _validationIssues.Add(
+                    L("CanvasScaler 不是 ScaleWithScreenSize，无法按 Profile 进行一致适配。",
+                        "CanvasScaler is not set to ScaleWithScreenSize and cannot adapt consistently with the Profile."));
             }
 
             RectTransform[] safeAreaRoots = FindSafeAreaRoots(_targetRoot.transform);
             if (_profile.ApplySafeArea && safeAreaRoots.Length == 0)
             {
                 _validationIssues.Add(
-                    "Profile 启用了 Safe Area，但当前层级没有名为 SafeAreaRoot 的 RectTransform。");
+                    L("Profile 启用了 Safe Area，但当前层级没有名为 SafeAreaRoot 的 RectTransform。",
+                        "Profile enables Safe Area, but no RectTransform named SafeAreaRoot was found in the hierarchy."));
             }
 
             foreach (UICutoutAwareLayout cutoutLayout in
@@ -436,14 +455,19 @@ namespace StellarFramework.Editor.Modules
                 if (cutoutLayout.Mode != UIDisplayAvoidanceMode.None && cutoutLayout.Targets.Count == 0)
                 {
                     _validationIssues.Add(
-                        $"{BuildPath(_targetRoot.transform, cutoutLayout.transform)} 启用了 {cutoutLayout.Mode}，但没有 Target；危险区策略不会移动任何 UI。");
+                        L("{0} 启用了 {1}，但没有 Target；危险区策略不会移动任何 UI。",
+                            "{0} enables {1} but has no Targets; avoidance policy will not move any UI.",
+                            BuildPath(_targetRoot.transform, cutoutLayout.transform),
+                            cutoutLayout.Mode));
                 }
 
                 if (cutoutLayout.Fallback == UIDisplayFallbackMode.None &&
                     cutoutLayout.Mode != UIDisplayAvoidanceMode.None)
                 {
                     _validationIssues.Add(
-                        $"{BuildPath(_targetRoot.transform, cutoutLayout.transform)} 的 Fallback=None。若系统缺少可靠 SafeArea/Cutout 数据，关键 UI 可能无法安全降级；固定硬件项目之外建议使用 Automatic。");
+                        L("{0} 的 Fallback=None。若系统缺少可靠 SafeArea/Cutout 数据，关键 UI 可能无法安全降级；固定硬件项目之外建议使用 Automatic。",
+                            "{0} has Fallback=None. If reliable SafeArea/Cutout data is unavailable, critical UI may fail to degrade safely; Automatic is recommended except for fixed-hardware targets.",
+                            BuildPath(_targetRoot.transform, cutoutLayout.transform)));
                 }
 
                 if (cutoutLayout.Mode == UIDisplayAvoidanceMode.PreciseCutout &&
@@ -451,7 +475,9 @@ namespace StellarFramework.Editor.Modules
                     cutoutLayout.ManualExclusions.Count == 0)
                 {
                     _validationIssues.Add(
-                        $"{BuildPath(_targetRoot.transform, cutoutLayout.transform)} 使用 Manual Cutout Source，但没有配置 Manual Exclusion Zone；运行时会直接进入 fallback。 ");
+                        L("{0} 使用 Manual Cutout Source，但没有配置 Manual Exclusion Zone；运行时会直接进入 fallback。",
+                            "{0} uses Manual Cutout Source without any Manual Exclusion Zone configured; it will immediately fall back at runtime.",
+                            BuildPath(_targetRoot.transform, cutoutLayout.transform)));
                 }
             }
 
@@ -476,7 +502,9 @@ namespace StellarFramework.Editor.Modules
                 if (xRisk > 0.30f || yRisk > 0.30f)
                 {
                     _validationIssues.Add(
-                        $"{BuildPath(_targetRoot.transform, rect)} 靠近设计边缘但 Anchor 固定在中心；多比例屏幕可能发生漂移。");
+                        L("{0} 靠近设计边缘但 Anchor 固定在中心；多比例屏幕可能发生漂移。",
+                            "{0} is near the design edge with a fixed center Anchor; it may drift on different aspect ratios.",
+                            BuildPath(_targetRoot.transform, rect)));
                 }
             }
 
@@ -511,7 +539,10 @@ namespace StellarFramework.Editor.Modules
                     if (sameOrientation && overlap)
                     {
                         _validationIssues.Add(
-                            $"Breakpoint '{left.Id}' 与 '{right.Id}' 的 Aspect 区间重叠；当前按数组先后顺序命中。");
+                            L("Breakpoint '{0}' 与 '{1}' 的 Aspect 区间重叠；当前按数组先后顺序命中。",
+                                "Breakpoints '{0}' and '{1}' have overlapping Aspect ranges; currently matched by array order.",
+                                left.Id,
+                                right.Id));
                     }
                 }
             }
@@ -520,10 +551,10 @@ namespace StellarFramework.Editor.Modules
         private void CreateRecommendedProfile()
         {
             string path = EditorUtility.SaveFilePanelInProject(
-                "Create UI Adaptation Profile",
+                L("创建 UI 适配配置", "Create UI Adaptation Profile"),
                 "UIAdaptationProfile",
                 "asset",
-                "选择 Adaptation Profile 保存位置");
+                L("选择 Adaptation Profile 保存位置", "Choose a save location for the Adaptation Profile"));
             if (string.IsNullOrWhiteSpace(path))
             {
                 return;

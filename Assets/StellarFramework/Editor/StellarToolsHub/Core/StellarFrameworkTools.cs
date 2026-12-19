@@ -22,21 +22,26 @@ namespace StellarFramework.Editor
             "常用工具"
         };
 
-        private static readonly Color Accent = new Color(0.35f, 0.68f, 1.00f);
-        private static readonly Color AccentDark = new Color(0.16f, 0.42f, 0.80f);
-        private static readonly Color WindowBackground = new Color(0.10f, 0.11f, 0.13f);
-        private static readonly Color PanelBackground = new Color(0.14f, 0.16f, 0.19f);
-        private static readonly Color CardBackground = new Color(0.18f, 0.20f, 0.24f);
-        private static readonly Color CardBackgroundSoft = new Color(0.16f, 0.18f, 0.21f);
-        private static readonly Color BorderColor = new Color(0.27f, 0.31f, 0.37f);
-        private static readonly Color TextPrimary = new Color(0.96f, 0.97f, 0.99f);
-        private static readonly Color TextSecondary = new Color(0.73f, 0.77f, 0.83f);
+        private static bool IsDark => EditorGUIUtility.isProSkin;
+        private static Color Accent => IsDark ? new Color(0.36f, 0.61f, 1.00f) : new Color(0.15f, 0.39f, 0.85f);
+        private static Color AccentDark => IsDark ? new Color(0.16f, 0.35f, 0.64f) : new Color(0.80f, 0.88f, 0.99f);
+        private static Color SuccessColor => IsDark ? new Color(0.36f, 0.79f, 0.54f) : new Color(0.12f, 0.54f, 0.30f);
+        private static Color ErrorColor => IsDark ? new Color(0.93f, 0.44f, 0.44f) : new Color(0.77f, 0.23f, 0.23f);
+        private static Color WarningColor => IsDark ? new Color(0.90f, 0.71f, 0.31f) : new Color(0.60f, 0.42f, 0.00f);
+        private static Color WindowBackground => IsDark ? new Color(0.10f, 0.11f, 0.13f) : new Color(0.89f, 0.90f, 0.92f);
+        private static Color ChromeBackground => IsDark ? new Color(0.13f, 0.14f, 0.16f) : new Color(0.93f, 0.94f, 0.95f);
+        private static Color CardBackground => IsDark ? new Color(0.16f, 0.17f, 0.20f) : new Color(0.97f, 0.97f, 0.98f);
+        private static Color CardBackgroundSoft => IsDark ? new Color(0.19f, 0.20f, 0.24f) : new Color(0.92f, 0.93f, 0.95f);
+        private static Color InputBackground => IsDark ? new Color(0.09f, 0.10f, 0.11f) : new Color(1.00f, 1.00f, 1.00f);
+        private static Color BorderColor => IsDark ? new Color(0.24f, 0.26f, 0.31f) : new Color(0.80f, 0.82f, 0.85f);
+        private static Color TextPrimary => IsDark ? new Color(0.93f, 0.94f, 0.96f) : new Color(0.12f, 0.13f, 0.16f);
+        private static Color TextSecondary => IsDark ? new Color(0.68f, 0.71f, 0.77f) : new Color(0.38f, 0.41f, 0.46f);
 
         [MenuItem("StellarFramework/Tools Hub %#t")]
         public static void ShowWindow()
         {
             StellarFrameworkTools window = GetWindow<StellarFrameworkTools>("Tools Hub");
-            window.minSize = new Vector2(1000, 680);
+            window.minSize = new Vector2(1020, 680);
             window.Show();
         }
 
@@ -57,6 +62,7 @@ namespace StellarFramework.Editor
         }
 
         private readonly List<ToolModule> _allModules = new List<ToolModule>();
+
         public static void OpenModule<T>() where T : ToolModule
         {
             OpenModule(typeof(T));
@@ -80,7 +86,7 @@ namespace StellarFramework.Editor
         }
 
         /// <summary>
-        /// 返回当前工程已加载且满足依赖约束的 ToolsHub 模块元数据，供 Scene 悬浮栏与右键快捷菜单复用。
+        /// 返回当前工程已加载且满足依赖约束的 ToolsHub 模块元数据，供 Scene 悬浮栏、MCP 与右键快捷菜单复用。
         /// </summary>
         public static IReadOnlyList<ToolModuleDescriptor> GetAvailableModules(params string[] groups)
         {
@@ -129,12 +135,37 @@ namespace StellarFramework.Editor
 
         private ToolModule _currentModule;
         private string _search = string.Empty;
+        private bool _settingsDrawerOpen;
+        private string _updateFeedback = string.Empty;
 
+        // Topbar live widgets
+        private VisualElement _mcpStatusDot;
+        private TextField _mcpUrlField;
+        private Button _mcpCopyBtn;
+        private VisualElement _mcpSwitchTrack;
+        private VisualElement _mcpSwitchKnob;
+        private Label _mcpStatusLabel;
+        private Button _mcpModeBadge;
+
+        // Update banner widgets
+        private VisualElement _updateBanner;
+        private Label _updateBannerMessage;
+        private Button _updateNowBtn;
+        private Button _updateViewBtn;
+        private Button _updateIgnoreBtn;
+
+        // Main pane widgets
         private ToolbarSearchField _searchField;
         private ScrollView _sidebarScrollView;
         private Label _moduleTitleLabel;
+        private Label _moduleGroupBadge;
         private Label _moduleDescriptionLabel;
         private VisualElement _contentHost;
+
+        // Footer & drawer widgets
+        private Label _footerStatsLabel;
+        private VisualElement _drawerOverlay;
+        private Label _drawerUpdateStatusLabel;
 
         private bool _legacyStylesReady;
         private GUIStyle _sidebarButtonStyle;
@@ -145,8 +176,20 @@ namespace StellarFramework.Editor
         public GUIStyle GhostButtonStyle { get; private set; }
         public GUIStyle SidebarButtonStyle => _sidebarButtonStyle;
 
+        private static string T(string zh, string en) => ToolsHubLocalization.T(zh, en);
+        private static string T(string zh, string en, params object[] args) => ToolsHubLocalization.T(zh, en, args);
+
         private void OnEnable()
         {
+            ToolsHubLocalization.OnLanguageChanged -= HandleLanguageChanged;
+            ToolsHubLocalization.OnLanguageChanged += HandleLanguageChanged;
+            StellarMcpServer.OnStateChanged -= HandleLiveStateChanged;
+            StellarMcpServer.OnStateChanged += HandleLiveStateChanged;
+            StellarMcpSettings.OnSettingsChanged -= HandleLiveStateChanged;
+            StellarMcpSettings.OnSettingsChanged += HandleLiveStateChanged;
+            StellarUpdateService.OnStateChanged -= HandleLiveStateChanged;
+            StellarUpdateService.OnStateChanged += HandleLiveStateChanged;
+
             ScanAndRegisterModules(_currentModule?.Title);
             if (rootVisualElement != null && rootVisualElement.childCount > 0)
             {
@@ -156,6 +199,10 @@ namespace StellarFramework.Editor
 
         private void OnDisable()
         {
+            ToolsHubLocalization.OnLanguageChanged -= HandleLanguageChanged;
+            StellarMcpServer.OnStateChanged -= HandleLiveStateChanged;
+            StellarMcpSettings.OnSettingsChanged -= HandleLiveStateChanged;
+            StellarUpdateService.OnStateChanged -= HandleLiveStateChanged;
             _currentModule?.OnDisable();
         }
 
@@ -173,6 +220,16 @@ namespace StellarFramework.Editor
         public void CreateGUI()
         {
             RebuildUi();
+        }
+
+        private void HandleLanguageChanged(ToolsHubLanguage _)
+        {
+            RebuildUi();
+        }
+
+        private void HandleLiveStateChanged()
+        {
+            EditorApplication.delayCall += RefreshLiveBars;
         }
 
         private void EnsureLegacyStyles()
@@ -222,22 +279,29 @@ namespace StellarFramework.Editor
 
         private void RebuildUi()
         {
+            if (rootVisualElement == null)
+            {
+                return;
+            }
+
             rootVisualElement.Clear();
             rootVisualElement.style.flexGrow = 1f;
+            rootVisualElement.style.flexDirection = FlexDirection.Column;
             rootVisualElement.style.backgroundColor = WindowBackground;
             rootVisualElement.style.paddingLeft = 10;
             rootVisualElement.style.paddingRight = 10;
-            rootVisualElement.style.paddingTop = 10;
-            rootVisualElement.style.paddingBottom = 10;
+            rootVisualElement.style.paddingTop = 8;
+            rootVisualElement.style.paddingBottom = 8;
 
             rootVisualElement.Add(BuildTopBar());
+            rootVisualElement.Add(BuildUpdateBanner());
 
-            TwoPaneSplitView splitView = new TwoPaneSplitView(0, 288, TwoPaneSplitViewOrientation.Horizontal)
+            TwoPaneSplitView splitView = new TwoPaneSplitView(0, 268, TwoPaneSplitViewOrientation.Horizontal)
             {
                 style =
                 {
                     flexGrow = 1f,
-                    marginTop = 10
+                    marginTop = 8
                 }
             };
 
@@ -246,8 +310,13 @@ namespace StellarFramework.Editor
             rootVisualElement.Add(splitView);
             rootVisualElement.Add(BuildFooter());
 
+            _drawerOverlay = BuildSettingsDrawerOverlay();
+            _drawerOverlay.style.display = _settingsDrawerOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            rootVisualElement.Add(_drawerOverlay);
+
             RefreshSidebar();
             RefreshContent();
+            RefreshLiveBars();
         }
 
         private VisualElement BuildTopBar()
@@ -256,14 +325,15 @@ namespace StellarFramework.Editor
             {
                 style =
                 {
+                    flexShrink = 0f,
                     flexDirection = FlexDirection.Row,
                     alignItems = Align.Center,
-                    paddingLeft = 16,
-                    paddingRight = 16,
-                    paddingTop = 12,
-                    paddingBottom = 12,
-                    minHeight = 60,
-                    backgroundColor = PanelBackground,
+                    paddingLeft = 12,
+                    paddingRight = 12,
+                    paddingTop = 8,
+                    paddingBottom = 8,
+                    minHeight = 46,
+                    backgroundColor = ChromeBackground,
                     borderTopLeftRadius = 10,
                     borderTopRightRadius = 10,
                     borderBottomLeftRadius = 10,
@@ -279,47 +349,216 @@ namespace StellarFramework.Editor
                 }
             };
 
-            VisualElement titleGroup = new VisualElement
-            {
-                style =
-                {
-                    flexDirection = FlexDirection.Column
-                }
-            };
-
-            Label title = new Label("StellarFramework Tools Hub")
+            // Brand + Version Pill
+            var brand = new Label("StellarFramework")
             {
                 style =
                 {
                     unityFontStyleAndWeight = FontStyle.Bold,
-                    fontSize = 18,
-                    color = TextPrimary
+                    fontSize = 15,
+                    color = TextPrimary,
+                    marginRight = 6
                 }
             };
-            titleGroup.Add(title);
+            topBar.Add(brand);
 
-            Label subtitle = new Label("统一入口 | Editor 工具集成版")
+            var versionPill = new Label($"v{StellarUpdateService.CurrentVersion}")
+            {
+                style =
+                {
+                    fontSize = 10,
+                    unityFontStyleAndWeight = FontStyle.Bold,
+                    color = Accent,
+                    backgroundColor = new Color(Accent.r, Accent.g, Accent.b, 0.14f),
+                    borderTopColor = new Color(Accent.r, Accent.g, Accent.b, 0.35f),
+                    borderRightColor = new Color(Accent.r, Accent.g, Accent.b, 0.35f),
+                    borderBottomColor = new Color(Accent.r, Accent.g, Accent.b, 0.35f),
+                    borderLeftColor = new Color(Accent.r, Accent.g, Accent.b, 0.35f),
+                    borderTopWidth = 1,
+                    borderRightWidth = 1,
+                    borderBottomWidth = 1,
+                    borderLeftWidth = 1,
+                    borderTopLeftRadius = 10,
+                    borderTopRightRadius = 10,
+                    borderBottomLeftRadius = 10,
+                    borderBottomRightRadius = 10,
+                    paddingLeft = 7,
+                    paddingRight = 7,
+                    paddingTop = 2,
+                    paddingBottom = 2,
+                    marginRight = 12
+                }
+            };
+            topBar.Add(versionPill);
+
+            // MCP URL Pill (status dot + readonly url + copy button)
+            var urlPill = new VisualElement
+            {
+                style =
+                {
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center,
+                    flexGrow = 1f,
+                    maxWidth = 360,
+                    height = 28,
+                    backgroundColor = InputBackground,
+                    borderTopColor = BorderColor,
+                    borderRightColor = BorderColor,
+                    borderBottomColor = BorderColor,
+                    borderLeftColor = BorderColor,
+                    borderTopWidth = 1,
+                    borderRightWidth = 1,
+                    borderBottomWidth = 1,
+                    borderLeftWidth = 1,
+                    borderTopLeftRadius = 14,
+                    borderTopRightRadius = 14,
+                    borderBottomLeftRadius = 14,
+                    borderBottomRightRadius = 14,
+                    paddingLeft = 9,
+                    paddingRight = 4,
+                    marginRight = 10
+                }
+            };
+
+            _mcpStatusDot = new VisualElement
+            {
+                style =
+                {
+                    width = 8,
+                    height = 8,
+                    flexShrink = 0f,
+                    borderTopLeftRadius = 4,
+                    borderTopRightRadius = 4,
+                    borderBottomLeftRadius = 4,
+                    borderBottomRightRadius = 4,
+                    marginRight = 6
+                }
+            };
+            urlPill.Add(_mcpStatusDot);
+
+            _mcpUrlField = new TextField
+            {
+                isReadOnly = true,
+                style =
+                {
+                    flexGrow = 1f,
+                    flexShrink = 1f,
+                    marginLeft = 0,
+                    marginRight = 4,
+                    fontSize = 11
+                }
+            };
+            urlPill.Add(_mcpUrlField);
+
+            _mcpCopyBtn = new Button(() =>
+            {
+                EditorGUIUtility.systemCopyBuffer = StellarMcpServer.McpUrl;
+                _mcpCopyBtn.text = T("已复制", "Copied");
+                _mcpCopyBtn.schedule.Execute(() =>
+                {
+                    if (_mcpCopyBtn != null) _mcpCopyBtn.text = T("复制", "Copy");
+                }).StartingIn(1400);
+            })
+            {
+                text = T("复制", "Copy"),
+                tooltip = T("快捷复制 StellarFramework MCP 地址", "Copy StellarFramework MCP endpoint URL"),
+                style =
+                {
+                    height = 20,
+                    fontSize = 10,
+                    paddingLeft = 8,
+                    paddingRight = 8,
+                    borderTopLeftRadius = 10,
+                    borderTopRightRadius = 10,
+                    borderBottomLeftRadius = 10,
+                    borderBottomRightRadius = 10
+                }
+            };
+            urlPill.Add(_mcpCopyBtn);
+            topBar.Add(urlPill);
+
+            // MCP Toggle Switch (UnitySkills-style pill toggle)
+            _mcpSwitchTrack = new VisualElement
+            {
+                tooltip = T("开启或停止 StellarFramework MCP 服务", "Toggle StellarFramework MCP server"),
+                style =
+                {
+                    width = 34,
+                    height = 18,
+                    flexShrink = 0f,
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center,
+                    paddingLeft = 2,
+                    paddingRight = 2,
+                    borderTopLeftRadius = 9,
+                    borderTopRightRadius = 9,
+                    borderBottomLeftRadius = 9,
+                    borderBottomRightRadius = 9,
+                    marginRight = 6
+                }
+            };
+            _mcpSwitchKnob = new VisualElement
+            {
+                pickingMode = PickingMode.Ignore,
+                style =
+                {
+                    width = 14,
+                    height = 14,
+                    backgroundColor = Color.white,
+                    borderTopLeftRadius = 7,
+                    borderTopRightRadius = 7,
+                    borderBottomLeftRadius = 7,
+                    borderBottomRightRadius = 7
+                }
+            };
+            _mcpSwitchTrack.Add(_mcpSwitchKnob);
+            _mcpSwitchTrack.RegisterCallback<ClickEvent>(_ =>
+            {
+                if (StellarMcpServer.IsRunning) StellarMcpServer.Stop();
+                else StellarMcpServer.Start(StellarMcpSettings.PreferredPort);
+                RefreshLiveBars();
+            });
+            topBar.Add(_mcpSwitchTrack);
+
+            _mcpStatusLabel = new Label
             {
                 style =
                 {
                     fontSize = 11,
-                    color = TextSecondary,
-                    marginTop = 2
+                    unityFontStyleAndWeight = FontStyle.Bold,
+                    marginRight = 8
                 }
             };
-            titleGroup.Add(subtitle);
-            topBar.Add(titleGroup);
+            topBar.Add(_mcpStatusLabel);
 
-            VisualElement spacer = new VisualElement
+            // Read-Only / Read-Write Mode Badge
+            _mcpModeBadge = new Button(() =>
             {
+                StellarMcpSettings.ReadOnlyMode = !StellarMcpSettings.ReadOnlyMode;
+                RefreshLiveBars();
+            })
+            {
+                tooltip = T("点击切换 MCP 只读 / 读写权限模式", "Click to toggle MCP Read-Only / Read-Write mode"),
                 style =
                 {
-                    flexGrow = 1f
+                    height = 24,
+                    fontSize = 10,
+                    unityFontStyleAndWeight = FontStyle.Bold,
+                    paddingLeft = 8,
+                    paddingRight = 8,
+                    marginRight = 8,
+                    borderTopLeftRadius = 6,
+                    borderTopRightRadius = 6,
+                    borderBottomLeftRadius = 6,
+                    borderBottomRightRadius = 6
                 }
             };
-            topBar.Add(spacer);
+            topBar.Add(_mcpModeBadge);
 
-            Button refreshButton = new Button(() =>
+            topBar.Add(new VisualElement { style = { flexGrow = 1f } });
+
+            // Refresh Modules Button
+            var refreshBtn = new Button(() =>
             {
                 string selectedTitle = _currentModule?.Title;
                 _currentModule?.OnDisable();
@@ -327,14 +566,165 @@ namespace StellarFramework.Editor
                 RebuildUi();
             })
             {
-                text = "刷新"
+                text = T("刷新", "Refresh"),
+                style =
+                {
+                    height = 26,
+                    paddingLeft = 10,
+                    paddingRight = 10,
+                    marginRight = 6,
+                    borderTopLeftRadius = 6,
+                    borderTopRightRadius = 6,
+                    borderBottomLeftRadius = 6,
+                    borderBottomRightRadius = 6
+                }
             };
-            refreshButton.style.width = 72;
-            refreshButton.style.height = 28;
-            refreshButton.style.unityFontStyleAndWeight = FontStyle.Bold;
-            topBar.Add(refreshButton);
+            topBar.Add(refreshBtn);
+
+            // Settings Drawer Button
+            var settingsBtn = new Button(ToggleSettingsDrawer)
+            {
+                text = T("⚙ 设置", "⚙ Settings"),
+                tooltip = T("打开 MCP、语言与框架更新设置", "Open MCP, Language & Framework Update Settings"),
+                style =
+                {
+                    height = 26,
+                    paddingLeft = 10,
+                    paddingRight = 10,
+                    unityFontStyleAndWeight = FontStyle.Bold,
+                    borderTopLeftRadius = 6,
+                    borderTopRightRadius = 6,
+                    borderBottomLeftRadius = 6,
+                    borderBottomRightRadius = 6
+                }
+            };
+            topBar.Add(settingsBtn);
 
             return topBar;
+        }
+
+        private VisualElement BuildUpdateBanner()
+        {
+            _updateBanner = new VisualElement
+            {
+                style =
+                {
+                    flexShrink = 0f,
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center,
+                    marginTop = 6,
+                    paddingLeft = 12,
+                    paddingRight = 10,
+                    paddingTop = 6,
+                    paddingBottom = 6,
+                    backgroundColor = new Color(Accent.r, Accent.g, Accent.b, 0.14f),
+                    borderTopColor = new Color(Accent.r, Accent.g, Accent.b, 0.38f),
+                    borderRightColor = new Color(Accent.r, Accent.g, Accent.b, 0.38f),
+                    borderBottomColor = new Color(Accent.r, Accent.g, Accent.b, 0.38f),
+                    borderLeftColor = new Color(Accent.r, Accent.g, Accent.b, 0.38f),
+                    borderTopWidth = 1,
+                    borderRightWidth = 1,
+                    borderBottomWidth = 1,
+                    borderLeftWidth = 1,
+                    borderTopLeftRadius = 8,
+                    borderTopRightRadius = 8,
+                    borderBottomLeftRadius = 8,
+                    borderBottomRightRadius = 8,
+                    display = DisplayStyle.None
+                }
+            };
+
+            _updateBannerMessage = new Label
+            {
+                style =
+                {
+                    flexGrow = 1f,
+                    flexShrink = 1f,
+                    whiteSpace = WhiteSpace.Normal,
+                    fontSize = 11,
+                    unityFontStyleAndWeight = FontStyle.Bold,
+                    color = TextPrimary,
+                    marginRight = 8
+                }
+            };
+            _updateBanner.Add(_updateBannerMessage);
+
+            _updateNowBtn = new Button(() =>
+            {
+                _updateFeedback = T("正在通过 UPM 更新框架...", "Updating framework via UPM...");
+                RefreshLiveBars();
+                StellarUpdateService.StartUpdateToLatest((ok, msg) =>
+                {
+                    _updateFeedback = msg;
+                    RefreshLiveBars();
+                });
+            })
+            {
+                text = T("立即更新", "Update Now"),
+                style =
+                {
+                    height = 22,
+                    fontSize = 11,
+                    unityFontStyleAndWeight = FontStyle.Bold,
+                    backgroundColor = Accent,
+                    color = Color.white,
+                    paddingLeft = 10,
+                    paddingRight = 10,
+                    marginRight = 6,
+                    borderTopLeftRadius = 5,
+                    borderTopRightRadius = 5,
+                    borderBottomLeftRadius = 5,
+                    borderBottomRightRadius = 5
+                }
+            };
+            _updateBanner.Add(_updateNowBtn);
+
+            _updateViewBtn = new Button(() =>
+            {
+                string url = StellarUpdateService.LatestRelease?.ReleaseUrl ?? StellarUpdateService.ReleasesPageUrl;
+                Application.OpenURL(url);
+            })
+            {
+                text = T("查看 Release", "View Release"),
+                style =
+                {
+                    height = 22,
+                    fontSize = 11,
+                    paddingLeft = 8,
+                    paddingRight = 8,
+                    marginRight = 6,
+                    borderTopLeftRadius = 5,
+                    borderTopRightRadius = 5,
+                    borderBottomLeftRadius = 5,
+                    borderBottomRightRadius = 5
+                }
+            };
+            _updateBanner.Add(_updateViewBtn);
+
+            _updateIgnoreBtn = new Button(() =>
+            {
+                StellarUpdateService.IgnoreLatestUpdate();
+                _updateFeedback = string.Empty;
+                RefreshLiveBars();
+            })
+            {
+                text = T("忽略此版本", "Ignore"),
+                tooltip = T("不再提示当前新版本，直到发布更高版本", "Skip this version until a newer release is published"),
+                style =
+                {
+                    height = 22,
+                    fontSize = 11,
+                    paddingLeft = 8,
+                    paddingRight = 8,
+                    borderTopLeftRadius = 5,
+                    borderTopRightRadius = 5,
+                    borderBottomLeftRadius = 5,
+                    borderBottomRightRadius = 5
+                }
+            };
+            _updateBanner.Add(_updateIgnoreBtn);
+
+            return _updateBanner;
         }
 
         private VisualElement BuildSidebarPane()
@@ -342,21 +732,26 @@ namespace StellarFramework.Editor
             VisualElement sidebarPane = CreateCardContainer();
             sidebarPane.style.flexGrow = 1f;
             sidebarPane.style.marginRight = 6;
+            sidebarPane.style.paddingLeft = 10;
+            sidebarPane.style.paddingRight = 10;
+            sidebarPane.style.paddingTop = 10;
+            sidebarPane.style.paddingBottom = 10;
 
-            Label header = new Label("工具列表")
+            Label header = new Label(T("工具模块", "Tools"))
             {
                 style =
                 {
                     unityFontStyleAndWeight = FontStyle.Bold,
-                    fontSize = 14,
+                    fontSize = 13,
                     color = TextPrimary,
-                    marginBottom = 10
+                    marginBottom = 8
                 }
             };
             sidebarPane.Add(header);
 
             _searchField = new ToolbarSearchField();
             _searchField.value = _search;
+            _searchField.style.width = StyleKeyword.Auto;
             _searchField.RegisterValueChangedCallback(evt =>
             {
                 _search = evt.newValue ?? string.Empty;
@@ -369,7 +764,7 @@ namespace StellarFramework.Editor
                 style =
                 {
                     flexGrow = 1f,
-                    marginTop = 10
+                    marginTop = 8
                 }
             };
             sidebarPane.Add(_sidebarScrollView);
@@ -390,24 +785,57 @@ namespace StellarFramework.Editor
 
             VisualElement headerCard = CreateCardContainer();
             headerCard.style.flexGrow = 0f;
-            headerCard.style.marginBottom = 10;
+            headerCard.style.marginBottom = 8;
+            headerCard.style.paddingTop = 12;
+            headerCard.style.paddingBottom = 12;
+
+            var titleRow = new VisualElement
+            {
+                style =
+                {
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center
+                }
+            };
 
             _moduleTitleLabel = new Label
             {
                 style =
                 {
                     unityFontStyleAndWeight = FontStyle.Bold,
-                    fontSize = 18,
-                    color = TextPrimary
+                    fontSize = 16,
+                    color = TextPrimary,
+                    marginRight = 8
                 }
             };
-            headerCard.Add(_moduleTitleLabel);
+            titleRow.Add(_moduleTitleLabel);
+
+            _moduleGroupBadge = new Label
+            {
+                style =
+                {
+                    fontSize = 10,
+                    color = TextSecondary,
+                    backgroundColor = CardBackgroundSoft,
+                    paddingLeft = 7,
+                    paddingRight = 7,
+                    paddingTop = 2,
+                    paddingBottom = 2,
+                    borderTopLeftRadius = 8,
+                    borderTopRightRadius = 8,
+                    borderBottomLeftRadius = 8,
+                    borderBottomRightRadius = 8
+                }
+            };
+            titleRow.Add(_moduleGroupBadge);
+            headerCard.Add(titleRow);
 
             _moduleDescriptionLabel = new Label
             {
                 style =
                 {
                     marginTop = 4,
+                    fontSize = 11,
                     color = TextSecondary,
                     whiteSpace = WhiteSpace.Normal
                 }
@@ -432,25 +860,56 @@ namespace StellarFramework.Editor
             footer.style.flexGrow = 0f;
             footer.style.flexDirection = FlexDirection.Row;
             footer.style.alignItems = Align.Center;
-            footer.style.marginTop = 10;
-            footer.style.paddingTop = 8;
-            footer.style.paddingBottom = 8;
+            footer.style.marginTop = 8;
+            footer.style.paddingLeft = 12;
+            footer.style.paddingRight = 12;
+            footer.style.paddingTop = 6;
+            footer.style.paddingBottom = 6;
+            footer.style.backgroundColor = ChromeBackground;
 
-            footer.Add(new Label("StellarFramework · Tools Hub")
+            _footerStatsLabel = new Label
             {
                 style =
                 {
+                    fontSize = 11,
                     color = TextSecondary
                 }
-            });
+            };
+            footer.Add(_footerStatsLabel);
 
-            footer.Add(new VisualElement
+            footer.Add(new VisualElement { style = { flexGrow = 1f } });
+
+            // Segmented Language Switch (中文 | EN)
+            var langBox = new VisualElement
             {
                 style =
                 {
-                    flexGrow = 1f
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center,
+                    backgroundColor = InputBackground,
+                    borderTopColor = BorderColor,
+                    borderRightColor = BorderColor,
+                    borderBottomColor = BorderColor,
+                    borderLeftColor = BorderColor,
+                    borderTopWidth = 1,
+                    borderRightWidth = 1,
+                    borderBottomWidth = 1,
+                    borderLeftWidth = 1,
+                    borderTopLeftRadius = 6,
+                    borderTopRightRadius = 6,
+                    borderBottomLeftRadius = 6,
+                    borderBottomRightRadius = 6,
+                    paddingLeft = 2,
+                    paddingRight = 2,
+                    paddingTop = 2,
+                    paddingBottom = 2,
+                    marginRight = 8
                 }
-            });
+            };
+
+            langBox.Add(CreateLangSegmentButton("中文", !ToolsHubLocalization.IsEnglish, () => ToolsHubLocalization.SetLanguage(ToolsHubLanguage.Chinese)));
+            langBox.Add(CreateLangSegmentButton("EN", ToolsHubLocalization.IsEnglish, () => ToolsHubLocalization.SetLanguage(ToolsHubLanguage.English)));
+            footer.Add(langBox);
 
             Button locateButton = new Button(() =>
             {
@@ -466,13 +925,416 @@ namespace StellarFramework.Editor
                 }
             })
             {
-                text = "定位框架目录"
+                text = T("定位框架目录", "Locate Framework"),
+                style =
+                {
+                    height = 24,
+                    fontSize = 11,
+                    paddingLeft = 10,
+                    paddingRight = 10,
+                    borderTopLeftRadius = 6,
+                    borderTopRightRadius = 6,
+                    borderBottomLeftRadius = 6,
+                    borderBottomRightRadius = 6
+                }
             };
-            locateButton.style.width = 128;
-            locateButton.style.height = 26;
             footer.Add(locateButton);
 
             return footer;
+        }
+
+        private Button CreateLangSegmentButton(string label, bool active, Action onClick)
+        {
+            return new Button(onClick)
+            {
+                text = label,
+                style =
+                {
+                    height = 20,
+                    minWidth = 38,
+                    fontSize = 10,
+                    unityFontStyleAndWeight = active ? FontStyle.Bold : FontStyle.Normal,
+                    backgroundColor = active ? Accent : Color.clear,
+                    color = active ? Color.white : TextSecondary,
+                    borderTopWidth = 0,
+                    borderRightWidth = 0,
+                    borderBottomWidth = 0,
+                    borderLeftWidth = 0,
+                    borderTopLeftRadius = 4,
+                    borderTopRightRadius = 4,
+                    borderBottomLeftRadius = 4,
+                    borderBottomRightRadius = 4,
+                    marginLeft = 0,
+                    marginRight = 0,
+                    paddingLeft = 6,
+                    paddingRight = 6
+                }
+            };
+        }
+
+        private VisualElement BuildSettingsDrawerOverlay()
+        {
+            var overlay = new VisualElement
+            {
+                style =
+                {
+                    position = Position.Absolute,
+                    left = 0,
+                    right = 0,
+                    top = 0,
+                    bottom = 0,
+                    flexDirection = FlexDirection.Row
+                }
+            };
+
+            var scrim = new VisualElement
+            {
+                style =
+                {
+                    flexGrow = 1f,
+                    backgroundColor = new Color(0f, 0f, 0f, 0.45f)
+                }
+            };
+            scrim.RegisterCallback<ClickEvent>(_ => SetSettingsDrawerOpen(false));
+            overlay.Add(scrim);
+
+            var drawer = new VisualElement
+            {
+                style =
+                {
+                    width = 360,
+                    flexShrink = 0f,
+                    flexDirection = FlexDirection.Column,
+                    backgroundColor = ChromeBackground,
+                    borderLeftColor = BorderColor,
+                    borderLeftWidth = 1
+                }
+            };
+
+            // Drawer Header
+            var header = new VisualElement
+            {
+                style =
+                {
+                    flexDirection = FlexDirection.Row,
+                    alignItems = Align.Center,
+                    paddingLeft = 16,
+                    paddingRight = 12,
+                    paddingTop = 12,
+                    paddingBottom = 12,
+                    borderBottomColor = BorderColor,
+                    borderBottomWidth = 1
+                }
+            };
+            header.Add(new Label(T("ToolsHub 设置", "ToolsHub Settings"))
+            {
+                style = { flexGrow = 1f, unityFontStyleAndWeight = FontStyle.Bold, fontSize = 14, color = TextPrimary }
+            });
+            header.Add(new Button(() => SetSettingsDrawerOpen(false))
+            {
+                text = "✕",
+                style = { width = 26, height = 24 }
+            });
+            drawer.Add(header);
+
+            // Drawer Body
+            var scroll = new ScrollView
+            {
+                style = { flexGrow = 1f, paddingLeft = 14, paddingRight = 14, paddingTop = 12, paddingBottom = 16 }
+            };
+
+            // Section 1: Display Language
+            var langGroup = CreateDrawerSection(T("界面语言", "Display Language"));
+            var langRow = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 4 } };
+            var zhBtn = new Button(() => ToolsHubLocalization.SetLanguage(ToolsHubLanguage.Chinese))
+            {
+                text = "简体中文",
+                style =
+                {
+                    flexGrow = 1f,
+                    height = 28,
+                    marginRight = 6,
+                    backgroundColor = !ToolsHubLocalization.IsEnglish ? Accent : CardBackgroundSoft,
+                    color = !ToolsHubLocalization.IsEnglish ? Color.white : TextPrimary
+                }
+            };
+            var enBtn = new Button(() => ToolsHubLocalization.SetLanguage(ToolsHubLanguage.English))
+            {
+                text = "English",
+                style =
+                {
+                    flexGrow = 1f,
+                    height = 28,
+                    backgroundColor = ToolsHubLocalization.IsEnglish ? Accent : CardBackgroundSoft,
+                    color = ToolsHubLocalization.IsEnglish ? Color.white : TextPrimary
+                }
+            };
+            langRow.Add(zhBtn);
+            langRow.Add(enBtn);
+            langGroup.Add(langRow);
+            scroll.Add(langGroup);
+
+            // Section 2: MCP Server
+            var mcpGroup = CreateDrawerSection(T("Stellar MCP 服务", "Stellar MCP Server"));
+            var autoStartToggle = new Toggle(T("启动 Unity 时自动开启", "Auto-start on Unity launch"))
+            {
+                value = StellarMcpSettings.AutoStart
+            };
+            autoStartToggle.RegisterValueChangedCallback(evt => StellarMcpSettings.AutoStart = evt.newValue);
+            mcpGroup.Add(autoStartToggle);
+
+            var readOnlyToggle = new Toggle(T("只读安全模式（禁止写入类工具）", "Read-Only Mode (block write tools)"))
+            {
+                value = StellarMcpSettings.ReadOnlyMode
+            };
+            readOnlyToggle.RegisterValueChangedCallback(evt => StellarMcpSettings.ReadOnlyMode = evt.newValue);
+            mcpGroup.Add(readOnlyToggle);
+
+            var portRow = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 6, marginBottom = 6 } };
+            var portField = new IntegerField(T("端口", "Port")) { value = StellarMcpSettings.PreferredPort, style = { flexGrow = 1f, marginRight = 6 } };
+            portRow.Add(portField);
+            portRow.Add(new Button(() =>
+            {
+                int port = Mathf.Clamp(portField.value, StellarMcpSettings.MinPort, StellarMcpSettings.MaxPort);
+                portField.value = port;
+                StellarMcpSettings.PreferredPort = port;
+                if (StellarMcpServer.IsRunning) StellarMcpServer.Restart(port);
+                RefreshLiveBars();
+            }) { text = T("应用", "Apply"), style = { width = 62, height = 22 } });
+            mcpGroup.Add(portRow);
+
+            AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Inspection, T("工程与框架检视工具", "Inspection Tools"));
+            AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Documentation, T("文档与 AI Skills 检索工具", "Docs & AI Skills Tools"));
+            AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Audit, T("MSV 边界审计工具", "MSV Audit Tools"));
+            AddDrawerGroupToggle(mcpGroup, StellarMcpToolGroup.Actions, T("脚手架与写入操作工具", "Actions & Scaffolding Tools"));
+
+            var openMcpBtn = new Button(() =>
+            {
+                SetSettingsDrawerOpen(false);
+                OpenModule<Modules.StellarMcpHubModule>();
+            })
+            {
+                text = T("打开 MCP 详情与客户端配置", "Open MCP Details & Client Config"),
+                style = { height = 26, marginTop = 8 }
+            };
+            mcpGroup.Add(openMcpBtn);
+            scroll.Add(mcpGroup);
+
+            // Section 3: Framework Updates
+            var updateGroup = CreateDrawerSection(T("框架版本与更新", "Framework Updates"));
+            updateGroup.Add(new Label(T("当前版本：v{0} ({1})", "Current: v{0} ({1})",
+                StellarUpdateService.CurrentVersion, StellarUpdateService.InstallKind))
+            {
+                style = { fontSize = 11, color = TextPrimary, marginBottom = 4 }
+            });
+
+            var autoCheckToggle = new Toggle(T("启动时自动检查 GitHub 新版本", "Auto-check GitHub releases on startup"))
+            {
+                value = StellarUpdateService.AutoCheckEnabled
+            };
+            autoCheckToggle.RegisterValueChangedCallback(evt => StellarUpdateService.AutoCheckEnabled = evt.newValue);
+            updateGroup.Add(autoCheckToggle);
+
+            _drawerUpdateStatusLabel = new Label
+            {
+                style = { fontSize = 11, color = TextSecondary, whiteSpace = WhiteSpace.Normal, marginTop = 6, marginBottom = 8 }
+            };
+            updateGroup.Add(_drawerUpdateStatusLabel);
+
+            var checkBtnRow = new VisualElement { style = { flexDirection = FlexDirection.Row, marginBottom = 6 } };
+            checkBtnRow.Add(new Button(() =>
+            {
+                _updateFeedback = T("正在检查 GitHub 最新版本...", "Checking GitHub latest release...");
+                RefreshLiveBars();
+                StellarUpdateService.StartCheck(force: true, (ok, msg) =>
+                {
+                    _updateFeedback = msg;
+                    RefreshLiveBars();
+                });
+            })
+            {
+                text = T("立即检查更新", "Check Now"),
+                style = { flexGrow = 1f, height = 26, marginRight = 6 }
+            });
+            checkBtnRow.Add(new Button(() => Application.OpenURL(StellarUpdateService.ReleasesPageUrl))
+            {
+                text = "Releases",
+                style = { width = 84, height = 26 }
+            });
+            updateGroup.Add(checkBtnRow);
+
+            var actionRow = new VisualElement { style = { flexDirection = FlexDirection.Row } };
+            actionRow.Add(new Button(() =>
+            {
+                StellarUpdateService.StartUpdateToLatest((ok, msg) =>
+                {
+                    _updateFeedback = msg;
+                    RefreshLiveBars();
+                });
+            })
+            {
+                text = T("手动更新框架", "Update Framework"),
+                style = { flexGrow = 1f, height = 26, marginRight = 6 }
+            });
+            actionRow.Add(new Button(() =>
+            {
+                StellarUpdateService.ClearIgnoredVersion();
+                _updateFeedback = T("已清除忽略的版本记录。", "Cleared ignored version.");
+                RefreshLiveBars();
+            })
+            {
+                text = T("重置忽略", "Reset Ignore"),
+                style = { width = 92, height = 26 }
+            });
+            updateGroup.Add(actionRow);
+            scroll.Add(updateGroup);
+
+            drawer.Add(scroll);
+            overlay.Add(drawer);
+            return overlay;
+        }
+
+        private VisualElement CreateDrawerSection(string title)
+        {
+            var box = CreateCardContainer();
+            box.style.marginBottom = 10;
+            box.style.paddingLeft = 12;
+            box.style.paddingRight = 12;
+            box.style.paddingTop = 10;
+            box.style.paddingBottom = 10;
+            box.Add(new Label(title)
+            {
+                style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 12, color = Accent, marginBottom = 6 }
+            });
+            return box;
+        }
+
+        private static void AddDrawerGroupToggle(VisualElement container, StellarMcpToolGroup group, string label)
+        {
+            var toggle = new Toggle(label) { value = StellarMcpSettings.IsGroupEnabled(group) };
+            toggle.RegisterValueChangedCallback(evt => StellarMcpSettings.SetGroupEnabled(group, evt.newValue));
+            container.Add(toggle);
+        }
+
+        private void ToggleSettingsDrawer()
+        {
+            SetSettingsDrawerOpen(!_settingsDrawerOpen);
+        }
+
+        private void SetSettingsDrawerOpen(bool open)
+        {
+            _settingsDrawerOpen = open;
+            if (_drawerOverlay != null)
+            {
+                _drawerOverlay.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+
+            if (open)
+            {
+                RefreshLiveBars();
+            }
+        }
+
+        private void RefreshLiveBars()
+        {
+            bool running = StellarMcpServer.IsRunning;
+            int enabledTools = StellarMcpTools.GetEnabledTools().Count;
+
+            if (_mcpStatusDot != null)
+            {
+                _mcpStatusDot.style.backgroundColor = running ? SuccessColor : ErrorColor;
+            }
+
+            if (_mcpUrlField != null)
+            {
+                _mcpUrlField.SetValueWithoutNotify(StellarMcpServer.McpUrl);
+            }
+
+            if (_mcpSwitchTrack != null && _mcpSwitchKnob != null)
+            {
+                _mcpSwitchTrack.style.backgroundColor = running ? SuccessColor : BorderColor;
+                _mcpSwitchTrack.style.justifyContent = running ? Justify.FlexEnd : Justify.FlexStart;
+            }
+
+            if (_mcpStatusLabel != null)
+            {
+                _mcpStatusLabel.text = running ? T("MCP 运行中", "MCP On") : T("MCP 已停止", "MCP Off");
+                _mcpStatusLabel.style.color = running ? SuccessColor : TextSecondary;
+            }
+
+            if (_mcpModeBadge != null)
+            {
+                bool ro = StellarMcpSettings.ReadOnlyMode;
+                _mcpModeBadge.text = ro ? T("只读 RO", "Read-Only") : T("读写 RW", "Read-Write");
+                _mcpModeBadge.style.color = ro ? WarningColor : Accent;
+            }
+
+            if (_footerStatsLabel != null)
+            {
+                _footerStatsLabel.text = T(
+                    "StellarFramework v{0}  ·  MCP {1}（{2} 工具 / {3} 调用）",
+                    "StellarFramework v{0}  ·  MCP {1} ({2} tools / {3} calls)",
+                    StellarUpdateService.CurrentVersion,
+                    running ? T("运行中", "Running") : T("已停止", "Stopped"),
+                    enabledTools,
+                    StellarMcpServer.TotalProcessed);
+            }
+
+            // Update Banner
+            if (_updateBanner != null)
+            {
+                bool showBanner = StellarUpdateService.HasVisibleUpdate;
+                _updateBanner.style.display = showBanner ? DisplayStyle.Flex : DisplayStyle.None;
+                if (showBanner && StellarUpdateService.LatestRelease != null)
+                {
+                    FrameworkReleaseInfo rel = StellarUpdateService.LatestRelease;
+                    string msg = !string.IsNullOrEmpty(_updateFeedback)
+                        ? _updateFeedback
+                        : T("发现新版本 v{0}（当前 v{1}）— 点击立即通过 UPM 更新，或忽略此版本。",
+                            "New release v{0} available (current v{1}) — update via UPM or ignore this release.",
+                            rel.Version, StellarUpdateService.CurrentVersion);
+                    _updateBannerMessage.text = msg;
+
+                    bool canUpmUpdate = StellarUpdateService.InstallKind == FrameworkInstallKind.UpmGit && !StellarUpdateService.IsUpdating;
+                    _updateNowBtn.style.display = StellarUpdateService.InstallKind == FrameworkInstallKind.UpmGit
+                        ? DisplayStyle.Flex
+                        : DisplayStyle.None;
+                    _updateNowBtn.SetEnabled(canUpmUpdate);
+                }
+            }
+
+            if (_drawerUpdateStatusLabel != null)
+            {
+                FrameworkReleaseInfo rel = StellarUpdateService.LatestRelease;
+                string statusText;
+                if (!string.IsNullOrEmpty(_updateFeedback))
+                {
+                    statusText = _updateFeedback;
+                }
+                else if (StellarUpdateService.IsChecking)
+                {
+                    statusText = T("正在检查更新...", "Checking for updates...");
+                }
+                else if (rel != null)
+                {
+                    string ignoredNote = StellarUpdateService.IsCurrentUpdateIgnored
+                        ? T("（已忽略）", " (Ignored)")
+                        : string.Empty;
+                    statusText = StellarUpdateService.HasUpdate
+                        ? T("最新远端版本：v{0}{1}", "Latest release: v{0}{1}", rel.Version, ignoredNote)
+                        : T("已是最新版本（远端 v{0}）", "Up to date (remote v{0})", rel.Version);
+                }
+                else if (!string.IsNullOrEmpty(StellarUpdateService.LastError))
+                {
+                    statusText = T("上次检查失败：{0}", "Last check failed: {0}", StellarUpdateService.LastError);
+                }
+                else
+                {
+                    statusText = T("尚未检查远端版本。", "Not checked yet.");
+                }
+
+                _drawerUpdateStatusLabel.text = statusText;
+            }
         }
 
         private void RefreshSidebar()
@@ -491,7 +1353,9 @@ namespace StellarFramework.Editor
                 if (!string.IsNullOrEmpty(_search))
                 {
                     modules = modules
-                        .Where(m => m.Title.IndexOf(_search, StringComparison.OrdinalIgnoreCase) >= 0)
+                        .Where(m =>
+                            m.Title.IndexOf(_search, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            m.LocalizedTitle.IndexOf(_search, StringComparison.OrdinalIgnoreCase) >= 0)
                         .ToList();
                     if (modules.Count == 0)
                     {
@@ -511,12 +1375,12 @@ namespace StellarFramework.Editor
                 string groupKey = group.Key;
                 Foldout groupFoldout = new Foldout
                 {
-                    text = $"{group.Key} ({modules.Count})",
+                    text = $"{ToolsHubLocalization.Group(group.Key)} ({modules.Count})",
                     value = effectiveExpanded,
                     style =
                     {
-                        marginTop = 8,
-                        marginBottom = 4,
+                        marginTop = 6,
+                        marginBottom = 3,
                         unityFontStyleAndWeight = FontStyle.Bold,
                         color = TextSecondary,
                         fontSize = 11
@@ -533,30 +1397,31 @@ namespace StellarFramework.Editor
 
                 foreach (ToolModule module in modules)
                 {
+                    bool selected = module == _currentModule;
                     Button button = new Button(() => SelectModule(module))
                     {
-                        text = module.Title
+                        text = module.LocalizedTitle
                     };
                     button.style.unityTextAlign = TextAnchor.MiddleLeft;
-                    button.style.height = 34;
-                    button.style.marginBottom = 4;
-                    button.style.unityFontStyleAndWeight = FontStyle.Normal;
+                    button.style.height = 31;
+                    button.style.marginBottom = 3;
+                    button.style.unityFontStyleAndWeight = selected ? FontStyle.Bold : FontStyle.Normal;
                     button.style.fontSize = 12;
-                    button.style.backgroundColor = module == _currentModule ? AccentDark : CardBackgroundSoft;
+                    button.style.backgroundColor = selected ? AccentDark : CardBackgroundSoft;
                     button.style.color = TextPrimary;
-                    button.style.borderTopLeftRadius = 8;
-                    button.style.borderTopRightRadius = 8;
-                    button.style.borderBottomLeftRadius = 8;
-                    button.style.borderBottomRightRadius = 8;
-                    button.style.borderLeftWidth = module == _currentModule ? 3 : 1;
+                    button.style.borderTopLeftRadius = 7;
+                    button.style.borderTopRightRadius = 7;
+                    button.style.borderBottomLeftRadius = 7;
+                    button.style.borderBottomRightRadius = 7;
+                    button.style.borderLeftWidth = selected ? 3 : 1;
                     button.style.borderRightWidth = 1;
                     button.style.borderTopWidth = 1;
                     button.style.borderBottomWidth = 1;
-                    button.style.borderLeftColor = module == _currentModule ? Accent : BorderColor;
+                    button.style.borderLeftColor = selected ? Accent : BorderColor;
                     button.style.borderRightColor = BorderColor;
                     button.style.borderTopColor = BorderColor;
                     button.style.borderBottomColor = BorderColor;
-                    button.style.paddingLeft = 12;
+                    button.style.paddingLeft = 10;
                     _moduleButtons[module] = button;
                     groupFoldout.Add(button);
                 }
@@ -574,12 +1439,14 @@ namespace StellarFramework.Editor
 
             if (_currentModule == null)
             {
-                _moduleTitleLabel.text = "未选择模块";
-                _moduleDescriptionLabel.text = "请选择左侧工具模块。";
+                _moduleTitleLabel.text = T("未选择模块", "No Module Selected");
+                _moduleGroupBadge.text = string.Empty;
+                _moduleDescriptionLabel.text = T("请选择左侧工具模块。", "Select a tool module from the sidebar.");
                 return;
             }
 
-            _moduleTitleLabel.text = _currentModule.Title;
+            _moduleTitleLabel.text = _currentModule.LocalizedTitle;
+            _moduleGroupBadge.text = ToolsHubLocalization.Group(_currentModule.Group);
             _moduleDescriptionLabel.text = _currentModule.Description;
 
             try
@@ -610,7 +1477,7 @@ namespace StellarFramework.Editor
                     catch (Exception exception)
                     {
                         EditorGUILayout.HelpBox(
-                            $"模块绘制出错: {exception.Message}\n{exception.StackTrace}",
+                            T("模块绘制出错: {0}\n{1}", "Module GUI Error: {0}\n{1}", exception.Message, exception.StackTrace),
                             MessageType.Error);
                     }
                 })
@@ -631,7 +1498,7 @@ namespace StellarFramework.Editor
             catch (Exception exception)
             {
                 HelpBox helpBox = new HelpBox(
-                    $"模块视图创建失败: {exception.Message}\n{exception.StackTrace}",
+                    T("模块视图创建失败: {0}\n{1}", "Failed to create module view: {0}\n{1}", exception.Message, exception.StackTrace),
                     HelpBoxMessageType.Error);
                 _contentHost.Add(helpBox);
             }
@@ -668,12 +1535,7 @@ namespace StellarFramework.Editor
                 }
 
                 StellarToolAttribute attr = type.GetCustomAttribute<StellarToolAttribute>();
-                if (attr == null)
-                {
-                    continue;
-                }
-
-                if (!IsModuleAvailable(attr))
+                if (attr == null || !IsModuleAvailable(attr))
                 {
                     continue;
                 }
@@ -689,7 +1551,7 @@ namespace StellarFramework.Editor
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogError($"[StellarFrameworkTools] 无法实例化模块 {type.Name}: {exception.Message}");
+                    Debug.LogError($"[StellarFrameworkTools] Failed to instantiate module {type.Name}: {exception.Message}");
                 }
             }
 
@@ -724,7 +1586,6 @@ namespace StellarFramework.Editor
 
             _currentModule = selected;
             _currentModule?.OnEnable();
-            Debug.Log($"[StellarFrameworkTools] 已加载 {_allModules.Count} 个工具模块");
         }
 
         private static int GetGroupOrder(string groupName)

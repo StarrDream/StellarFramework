@@ -68,7 +68,7 @@ namespace StellarFramework.Editor
                 }
             };
 
-            _workspaceField = new EnumField("工作区", _currentWorkspace);
+            _workspaceField = new EnumField(ToolsHubLocalization.T("工作区", "Workspace"), _currentWorkspace);
             _workspaceField.RegisterValueChangedCallback(evt =>
             {
                 _currentWorkspace = (ConfigWorkspace)evt.newValue;
@@ -79,10 +79,14 @@ namespace StellarFramework.Editor
             });
             leftPane.Add(_workspaceField);
 
-            _workspaceWarning = new HelpBox("当前处于沙盒目录。此处的配置会覆盖包内同名配置，常用于测试存档与热更逻辑。", HelpBoxMessageType.Warning);
+            _workspaceWarning = new HelpBox(
+                ToolsHubLocalization.T(
+                    "当前处于沙盒目录。此处的配置会覆盖包内同名配置，常用于测试存档与热更逻辑。",
+                    "Currently in the sandbox directory. Configs here override built-in configs of the same name and are useful for testing saves and hot updates."),
+                HelpBoxMessageType.Warning);
             leftPane.Add(_workspaceWarning);
 
-            _newConfigNameField = new TextField("新建配置")
+            _newConfigNameField = new TextField(ToolsHubLocalization.T("新建配置", "New Config"))
             {
                 value = _newConfigName
             };
@@ -90,13 +94,13 @@ namespace StellarFramework.Editor
             leftPane.Add(_newConfigNameField);
 
             VisualElement createButtons = CreateRow();
-            createButtons.Add(CreateButton("+ Normal", () =>
+            createButtons.Add(CreateButton(ToolsHubLocalization.T("+ 普通配置", "+ Normal"), () =>
             {
                 CreateNewConfig(false);
                 _newConfigNameField.value = _newConfigName;
                 RefreshConfigLists();
             }));
-            createButtons.Add(CreateButton("+ Net", () =>
+            createButtons.Add(CreateButton(ToolsHubLocalization.T("+ 网络配置", "+ Net"), () =>
             {
                 CreateNewConfig(true);
                 _newConfigNameField.value = _newConfigName;
@@ -104,7 +108,7 @@ namespace StellarFramework.Editor
             }));
             leftPane.Add(createButtons);
 
-            leftPane.Add(new Label("普通配置")
+            leftPane.Add(new Label(ToolsHubLocalization.T("普通配置", "Normal Configs"))
             {
                 style =
                 {
@@ -115,7 +119,7 @@ namespace StellarFramework.Editor
             _normalConfigList = new ScrollView();
             leftPane.Add(_normalConfigList);
 
-            leftPane.Add(new Label("网络配置")
+            leftPane.Add(new Label(ToolsHubLocalization.T("网络配置", "Network Configs"))
             {
                 style =
                 {
@@ -127,13 +131,13 @@ namespace StellarFramework.Editor
             leftPane.Add(_netConfigList);
 
             VisualElement bottomActions = CreateRow();
-            bottomActions.Add(CreateButton("刷新列表", () =>
+            bottomActions.Add(CreateButton(ToolsHubLocalization.T("刷新列表", "Refresh"), () =>
             {
                 ScanConfigs();
                 RefreshConfigLists();
             }));
-            bottomActions.Add(CreateButton("打开目录", () => EditorUtility.RevealInFinder(GetBaseDir())));
-            bottomActions.Add(CreateButton("清空本地存档", ClearPersistentWorkspace));
+            bottomActions.Add(CreateButton(ToolsHubLocalization.T("打开目录", "Open Folder"), () => EditorUtility.RevealInFinder(GetBaseDir())));
+            bottomActions.Add(CreateButton(ToolsHubLocalization.T("清空本地存档", "Clear Local Saves"), ClearPersistentWorkspace));
             leftPane.Add(bottomActions);
 
             _rightPanel = new IMGUIContainer(DrawRightPanel)
@@ -304,11 +308,15 @@ namespace StellarFramework.Editor
 
             // 1. 工作区切换
             GUILayout.BeginVertical("box");
-            GUILayout.Label("工作区 (Workspace)", EditorStyles.boldLabel);
+            GUILayout.Label(ToolsHubLocalization.T("工作区 (Workspace)", "Workspace"), EditorStyles.boldLabel);
 
             EditorGUI.BeginChangeCheck();
             _currentWorkspace = (ConfigWorkspace)GUILayout.Toolbar((int)_currentWorkspace,
-                new string[] { "包内默认\n(StreamingAssets)", "本地存档\n(PersistentData)" }, GUILayout.Height(36));
+                new string[]
+                {
+                    ToolsHubLocalization.T("包内默认\n(StreamingAssets)", "Built-in\n(StreamingAssets)"),
+                    ToolsHubLocalization.T("本地存档\n(PersistentData)", "Local Override\n(PersistentData)")
+                }, GUILayout.Height(36));
             if (EditorGUI.EndChangeCheck())
             {
                 _selectedFilePath = string.Empty;
@@ -320,7 +328,11 @@ namespace StellarFramework.Editor
             if (_currentWorkspace == ConfigWorkspace.PersistentDataPath)
             {
                 GUI.backgroundColor = new Color(1f, 0.8f, 0.2f);
-                EditorGUILayout.HelpBox("当前处于沙盒目录。此处的配置会覆盖包内同名配置，常用于测试存档与热更逻辑。", MessageType.Warning);
+                EditorGUILayout.HelpBox(
+                    ToolsHubLocalization.T(
+                        "当前处于沙盒目录。此处的配置会覆盖包内同名配置，常用于测试存档与热更逻辑。",
+                        "Currently in the sandbox directory. Configs here override built-in configs of the same name and are useful for testing saves and hot updates."),
+                    MessageType.Warning);
                 GUI.backgroundColor = Color.white;
             }
 
@@ -329,36 +341,41 @@ namespace StellarFramework.Editor
 
             // 2. 顶部工具栏：创建新配置
             GUILayout.BeginVertical("box");
-            GUILayout.Label("新建配置", EditorStyles.boldLabel);
+            GUILayout.Label(ToolsHubLocalization.T("新建配置", "New Config"), EditorStyles.boldLabel);
             _newConfigName = GUILayout.TextField(_newConfigName);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("+ Normal")) CreateNewConfig(false);
-            if (GUILayout.Button("+ Net")) CreateNewConfig(true);
+            if (GUILayout.Button(ToolsHubLocalization.T("+ 普通配置", "+ Normal"))) CreateNewConfig(false);
+            if (GUILayout.Button(ToolsHubLocalization.T("+ 网络配置", "+ Net"))) CreateNewConfig(true);
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.Space(5);
 
             // 3. 列表区域
             _leftScrollPos = GUILayout.BeginScrollView(_leftScrollPos);
-            DrawConfigList("普通配置 (Normal)", _normalConfigs, false);
+            DrawConfigList(ToolsHubLocalization.T("普通配置 (Normal)", "Normal Configs"), _normalConfigs, false);
             GUILayout.Space(10);
-            DrawConfigList("网络配置 (Net)", _netConfigs, true);
+            DrawConfigList(ToolsHubLocalization.T("网络配置 (Net)", "Network Configs"), _netConfigs, true);
             GUILayout.EndScrollView();
 
             // 4. 底部工具栏
             GUILayout.BeginVertical("box");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("刷新列表", GUILayout.Height(24))) ScanConfigs();
-            if (GUILayout.Button("打开目录", GUILayout.Height(24))) EditorUtility.RevealInFinder(GetBaseDir());
+            if (GUILayout.Button(ToolsHubLocalization.T("刷新列表", "Refresh"), GUILayout.Height(24))) ScanConfigs();
+            if (GUILayout.Button(ToolsHubLocalization.T("打开目录", "Open Folder"), GUILayout.Height(24))) EditorUtility.RevealInFinder(GetBaseDir());
             GUILayout.EndHorizontal();
 
             if (_currentWorkspace == ConfigWorkspace.PersistentDataPath)
             {
                 GUI.backgroundColor = new Color(0.9f, 0.25f, 0.25f);
-                if (GUILayout.Button("清空所有本地存档", GUILayout.Height(24)))
+                if (GUILayout.Button(ToolsHubLocalization.T("清空所有本地存档", "Clear All Local Saves"), GUILayout.Height(24)))
                 {
-                    if (EditorUtility.DisplayDialog("危险操作", "确定要清空 PersistentDataPath 下的所有配置文件吗？\n游戏将恢复读取包内默认配置。",
-                            "确定清空", "取消"))
+                    if (EditorUtility.DisplayDialog(
+                            ToolsHubLocalization.T("危险操作", "Dangerous Operation"),
+                            ToolsHubLocalization.T(
+                                "确定要清空 PersistentDataPath 下的所有配置文件吗？\n游戏将恢复读取包内默认配置。",
+                                "Clear all config files under PersistentDataPath?\nThe game will revert to reading built-in defaults."),
+                            ToolsHubLocalization.T("确定清空", "Clear All"),
+                            ToolsHubLocalization.T("取消", "Cancel")))
                     {
                         if (Directory.Exists(GetBaseDir()))
                         {
@@ -384,7 +401,7 @@ namespace StellarFramework.Editor
             GUILayout.Label(header, EditorStyles.boldLabel);
             if (configs.Count == 0)
             {
-                GUILayout.Label("  (空)", EditorStyles.miniLabel);
+                GUILayout.Label(ToolsHubLocalization.T("  (空)", "  (Empty)"), EditorStyles.miniLabel);
                 return;
             }
 
@@ -408,7 +425,14 @@ namespace StellarFramework.Editor
                 GUI.backgroundColor = Color.red;
                 if (GUILayout.Button("X", GUILayout.Width(20)))
                 {
-                    if (EditorUtility.DisplayDialog("删除确认", $"确定要删除配置 {fileName} 吗？\n此操作不可逆！", "删除", "取消"))
+                    if (EditorUtility.DisplayDialog(
+                            ToolsHubLocalization.T("删除确认", "Confirm Delete"),
+                            ToolsHubLocalization.T(
+                                "确定要删除配置 {0} 吗？\n此操作不可逆！",
+                                "Are you sure you want to delete config '{0}'?\nThis action cannot be undone!",
+                                fileName),
+                            ToolsHubLocalization.T("删除", "Delete"),
+                            ToolsHubLocalization.T("取消", "Cancel")))
                     {
                         DeleteConfig(path);
                         GUIUtility.ExitGUI();
@@ -430,7 +454,9 @@ namespace StellarFramework.Editor
                 GUILayout.FlexibleSpace();
                 GUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
-                GUILayout.Label("请在左侧选择或创建一个配置文件", EditorStyles.largeLabel);
+                GUILayout.Label(
+                    ToolsHubLocalization.T("请在左侧选择或创建一个配置文件", "Select or create a config file on the left"),
+                    EditorStyles.largeLabel);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
                 GUILayout.FlexibleSpace();
@@ -443,12 +469,20 @@ namespace StellarFramework.Editor
             if (_isSelectedNetConfig)
             {
                 if (OnDrawNetConfigPanel != null) OnDrawNetConfigPanel.Invoke(_selectedFilePath);
-                else GUILayout.Label($"[NetConfig 渲染逻辑待接入]\n当前文件: {_selectedFilePath}");
+                else
+                    GUILayout.Label(ToolsHubLocalization.T(
+                        "[NetConfig 渲染逻辑待接入]\n当前文件: {0}",
+                        "[NetConfig renderer not attached]\nCurrent file: {0}",
+                        _selectedFilePath));
             }
             else
             {
                 if (OnDrawNormalConfigPanel != null) OnDrawNormalConfigPanel.Invoke(_selectedFilePath);
-                else GUILayout.Label($"[NormalConfig 渲染逻辑待接入]\n当前文件: {_selectedFilePath}");
+                else
+                    GUILayout.Label(ToolsHubLocalization.T(
+                        "[NormalConfig 渲染逻辑待接入]\n当前文件: {0}",
+                        "[NormalConfig renderer not attached]\nCurrent file: {0}",
+                        _selectedFilePath));
             }
 
             GUILayout.EndScrollView();
@@ -483,7 +517,7 @@ namespace StellarFramework.Editor
 
             if (configs.Count == 0)
             {
-                host.Add(new Label("(空)"));
+                host.Add(new Label(ToolsHubLocalization.T("(空)", "(Empty)")));
                 return;
             }
 
@@ -510,7 +544,14 @@ namespace StellarFramework.Editor
 
                 Button deleteButton = CreateButton("X", () =>
                 {
-                    if (EditorUtility.DisplayDialog("删除确认", $"确定要删除配置 {fileName} 吗？\n此操作不可逆！", "删除", "取消"))
+                    if (EditorUtility.DisplayDialog(
+                            ToolsHubLocalization.T("删除确认", "Confirm Delete"),
+                            ToolsHubLocalization.T(
+                                "确定要删除配置 {0} 吗？\n此操作不可逆！",
+                                "Are you sure you want to delete config '{0}'?\nThis action cannot be undone!",
+                                fileName),
+                            ToolsHubLocalization.T("删除", "Delete"),
+                            ToolsHubLocalization.T("取消", "Cancel")))
                     {
                         DeleteConfig(path);
                         RefreshConfigLists();
@@ -530,7 +571,13 @@ namespace StellarFramework.Editor
                 return;
             }
 
-            if (!EditorUtility.DisplayDialog("危险操作", "确定要清空 PersistentDataPath 下的所有配置文件吗？\n游戏将恢复读取包内默认配置。", "确定清空", "取消"))
+            if (!EditorUtility.DisplayDialog(
+                    ToolsHubLocalization.T("危险操作", "Dangerous Operation"),
+                    ToolsHubLocalization.T(
+                        "确定要清空 PersistentDataPath 下的所有配置文件吗？\n游戏将恢复读取包内默认配置。",
+                        "Clear all config files under PersistentDataPath?\nThe game will revert to reading built-in defaults."),
+                    ToolsHubLocalization.T("确定清空", "Clear All"),
+                    ToolsHubLocalization.T("取消", "Cancel")))
             {
                 return;
             }

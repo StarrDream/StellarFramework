@@ -16,7 +16,9 @@ namespace StellarFramework.Editor.Modules
     public class ResKitAuditHubModule : ToolModule
     {
         public override string Icon => "d_SettingsIcon";
-        public override string Description => "实时监控 ResKit 资源驻留状态、引用计数与持有者，用于排查资源泄漏。";
+        public override string Description => L(
+            "实时监控 ResKit 资源驻留状态、引用计数与持有者，用于排查资源泄漏。",
+            "Monitor resident ResKit assets, reference counts, and owners in real time to diagnose leaks.");
 
         private const double RefreshInterval = 1.0;
 
@@ -53,14 +55,15 @@ namespace StellarFramework.Editor.Modules
             if (!Application.isPlaying)
             {
                 EditorGUILayout.HelpBox(
-                    "AssetsMap 维护功能可直接使用；资源驻留、引用计数与持有者审计仅在游戏运行 (Play Mode) 时提供实时数据。",
+                    L("AssetsMap 维护功能可直接使用；资源驻留、引用计数与持有者审计仅在游戏运行 (Play Mode) 时提供实时数据。",
+                      "AssetsMap tools are always available; live asset residency, reference counts, and owner auditing require Play Mode."),
                     MessageType.Info);
                 return;
             }
 
             if (_sharedCacheField == null)
             {
-                EditorGUILayout.HelpBox("反射初始化失败，无法读取资源缓存。", MessageType.Error);
+                EditorGUILayout.HelpBox(L("反射初始化失败，无法读取资源缓存。", "Reflection initialization failed; unable to inspect resource cache."), MessageType.Error);
                 return;
             }
 
@@ -73,21 +76,22 @@ namespace StellarFramework.Editor.Modules
         {
             Section("AssetsMap");
             EditorGUILayout.LabelField(
-                "维护 backend-neutral 的 Assets/... 资源键常量。自动生成器会在相关资源变化时更新；这里提供显式手动重建入口。",
+                L("维护 backend-neutral 的 Assets/... 资源键常量。自动生成器会在相关资源变化时更新；这里提供显式手动重建入口。",
+                  "Maintains backend-neutral Assets/... resource key constants. Auto-regenerates on asset changes; use below to rebuild manually."),
                 EditorStyles.wordWrappedMiniLabel);
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (PrimaryButton("重建 AssetsMap", GUILayout.Width(150)))
+                if (PrimaryButton(L("重建 AssetsMap", "Rebuild AssetsMap"), GUILayout.Width(150)))
                 {
                     bool changed = AssetsMapGenerator.GenerateIfNeeded();
                     _assetsMapStatus = changed
-                        ? "AssetsMap 已重新生成并导入。"
-                        : "AssetsMap 已是最新，无需改写。";
+                        ? L("AssetsMap 已重新生成并导入。", "AssetsMap regenerated and imported.")
+                        : L("AssetsMap 已是最新，无需改写。", "AssetsMap is already up to date.");
                     Debug.Log("[ResKit] " + _assetsMapStatus);
                 }
 
-                if (GUILayout.Button("定位生成文件", GUILayout.Width(120)))
+                if (GUILayout.Button(L("定位生成文件", "Locate File"), GUILayout.Width(120)))
                 {
                     UnityEngine.Object asset =
                         AssetDatabase.LoadMainAssetAtPath(AssetsMapGenerator.OutputAssetPath);
@@ -128,19 +132,19 @@ namespace StellarFramework.Editor.Modules
         {
             using (new GUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                if (GUILayout.Button("手动刷新", EditorStyles.toolbarButton, GUILayout.Width(80)))
+                if (GUILayout.Button(L("手动刷新", "Refresh"), EditorStyles.toolbarButton, GUILayout.Width(80)))
                 {
                     RefreshSnapshot();
                 }
 
-                _autoRefresh = GUILayout.Toggle(_autoRefresh, "自动刷新 (1s)", EditorStyles.toolbarButton,
-                    GUILayout.Width(100));
+                _autoRefresh = GUILayout.Toggle(_autoRefresh, L("自动刷新 (1s)", "Auto Refresh (1s)"), EditorStyles.toolbarButton,
+                    GUILayout.Width(115));
 
                 GUILayout.FlexibleSpace();
 
-                GUILayout.Label($"驻留总数: {_snapshotList.Count}", EditorStyles.miniLabel);
+                GUILayout.Label(L("驻留总数: {0}", "Resident: {0}", _snapshotList.Count), EditorStyles.miniLabel);
 
-                if (GUILayout.Button("强制 GC 与卸载", EditorStyles.toolbarButton, GUILayout.Width(110)))
+                if (GUILayout.Button(L("强制 GC 与卸载", "Force GC & Unload"), EditorStyles.toolbarButton, GUILayout.Width(130)))
                 {
                     ExecuteGarbageCollect();
                 }
@@ -233,7 +237,7 @@ namespace StellarFramework.Editor.Modules
                 GUILayout.Space(20);
                 GUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
-                GUILayout.Label("当前无驻留资源", EditorStyles.centeredGreyMiniLabel);
+                GUILayout.Label(L("当前无驻留资源", "No resident resources"), EditorStyles.centeredGreyMiniLabel);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
                 return;
@@ -275,7 +279,7 @@ namespace StellarFramework.Editor.Modules
                     EditorGUI.indentLevel++;
                     if (snap.Owners.Count == 0)
                     {
-                        EditorGUILayout.LabelField("无明确持有者（可能存在泄漏或处于对象池游离状态）", Window.DangerButtonStyle);
+                        EditorGUILayout.LabelField(L("无明确持有者（可能存在泄漏或处于对象池游离状态）", "No explicit owner (possible leak or pooled asset)"), Window.DangerButtonStyle);
                     }
                     else
                     {
@@ -302,7 +306,7 @@ namespace StellarFramework.Editor.Modules
 
             _gcMethod.Invoke(null, null);
             RefreshSnapshot();
-            Window.ShowNotification(new GUIContent("已触发强制 GC 与资源卸载"));
+            Window.ShowNotification(new GUIContent(L("已触发强制 GC 与资源卸载", "Forced GC & resource unload triggered")));
         }
     }
 }

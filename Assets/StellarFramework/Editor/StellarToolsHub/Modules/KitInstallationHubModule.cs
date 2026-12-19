@@ -50,7 +50,9 @@ namespace StellarFramework.Editor.Modules
             new KitAssemblyInfo("UIKit.ResKitAdapter", "StellarFramework.UIKit.ResKit", true)
         };
 
-        public override string Description => "自动扫描当前已加载程序集，展示已导入 Kit 与可选 Adapter；不依赖任何具体 Kit。";
+        public override string Description => L(
+            "自动扫描当前已加载程序集，展示已导入 Kit 与可选 Adapter；不依赖任何具体 Kit。",
+            "Automatically scans loaded assemblies to display installed Kits and optional Adapters; zero Kit dependencies.");
 
         public override void OnGUI()
         {
@@ -60,17 +62,19 @@ namespace StellarFramework.Editor.Modules
 
             int installedCount = KnownKits.Count(info => loadedAssemblies.Contains(info.AssemblyName));
             EditorGUILayout.HelpBox(
-                $"已识别 {installedCount}/{KnownKits.Length} 个 Kit / Adapter。此结果基于当前实际加载程序集，刷新或重新编译后会自动更新。",
+                L("已识别 {0}/{1} 个 Kit / Adapter。此结果基于当前实际加载程序集，刷新或重新编译后会自动更新。",
+                  "Detected {0}/{1} Kits / Adapters from currently loaded assemblies. Updates automatically after refresh or recompile.",
+                  installedCount, KnownKits.Length),
                 MessageType.Info);
 
             DrawUpmDependenciesSection();
             GUILayout.Space(10);
-            DrawSection("核心 Kit", loadedAssemblies, false);
+            DrawSection(L("核心 Kit", "Core Kits"), loadedAssemblies, false);
             GUILayout.Space(8);
-            DrawSection("可选 Adapter 与能力", loadedAssemblies, true);
+            DrawSection(L("可选 Adapter 与能力", "Optional Adapters & Capabilities"), loadedAssemblies, true);
 
             GUILayout.Space(12);
-            if (GUILayout.Button("重新扫描", Window.PrimaryButtonStyle))
+            if (GUILayout.Button(L("重新扫描", "Rescan"), Window.PrimaryButtonStyle))
             {
                 Window.Repaint();
             }
@@ -78,11 +82,14 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawUpmDependenciesSection()
         {
-            EditorGUILayout.LabelField("UPM 第三方依赖（可选插件按需一键安装，安装后自动激活对应适配器）", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(
+                L("UPM 第三方依赖（可选插件按需一键安装，安装后自动激活对应适配器）",
+                  "UPM Third-Party Dependencies (Optional one-click install; activates matching adapters automatically)"),
+                EditorStyles.boldLabel);
             if (UpmDependencyBootstrap.IsInstalling)
             {
                 EditorGUILayout.HelpBox(
-                    $"正在安装 {UpmDependencyBootstrap.ActiveInstallLabel}，请稍候...",
+                    L("正在安装 {0}，请稍候...", "Installing {0}, please wait...", UpmDependencyBootstrap.ActiveInstallLabel),
                     MessageType.Info);
             }
 
@@ -101,7 +108,7 @@ namespace StellarFramework.Editor.Modules
 
                     using (new EditorGUI.DisabledScope(installed || UpmDependencyBootstrap.IsInstalling))
                     {
-                        if (GUILayout.Button(installed ? "已安装" : "一键安装", GUILayout.Width(84), GUILayout.Height(26)))
+                        if (GUILayout.Button(installed ? L("已安装", "Installed") : L("一键安装", "Install"), GUILayout.Width(84), GUILayout.Height(26)))
                         {
                             UpmDependencyBootstrap.InstallPackage(pkg.DisplayName, pkg.InstallSpec, (_, __) => Window.Repaint());
                         }

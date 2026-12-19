@@ -43,7 +43,7 @@ namespace StellarFramework.Editor
                 }
             };
 
-            ObjectField targetField = new ObjectField("目标组件")
+            ObjectField targetField = new ObjectField(ToolsHubLocalization.T("目标组件", "Target Component"))
             {
                 objectType = typeof(MonoBehaviour),
                 allowSceneObjects = true,
@@ -63,12 +63,16 @@ namespace StellarFramework.Editor
                 RefreshFieldCache();
             })
             {
-                text = "刷新字段缓存"
+                text = ToolsHubLocalization.T("刷新字段缓存", "Refresh Field Cache")
             };
             refreshButton.style.marginTop = 4;
             root.Add(refreshButton);
 
-            root.Add(new HelpBox("复杂列表/数组编辑保持原有行为，当前通过 ToolsHub 内部 UI Toolkit 视图承载。", HelpBoxMessageType.Info));
+            root.Add(new HelpBox(
+                ToolsHubLocalization.T(
+                    "复杂列表/数组编辑保持原有行为，当前通过 ToolsHub 内部 UI Toolkit 视图承载。",
+                    "Complex List/Array editing keeps its existing behavior and is hosted inside the ToolsHub UI Toolkit view."),
+                HelpBoxMessageType.Info));
 
             IMGUIContainer content = CreateLegacyContainer();
             content.style.flexGrow = 1f;
@@ -100,7 +104,7 @@ namespace StellarFramework.Editor
 
             if (_targetMono == null)
             {
-                EditorGUILayout.HelpBox("请选择目标组件", MessageType.Info);
+                EditorGUILayout.HelpBox(ToolsHubLocalization.T("请选择目标组件", "Please select a target component."), MessageType.Info);
                 return;
             }
 
@@ -115,7 +119,7 @@ namespace StellarFramework.Editor
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 EditorGUI.BeginChangeCheck();
-                _targetMono = (MonoBehaviour)EditorGUILayout.ObjectField("目标组件", _targetMono, typeof(MonoBehaviour), true);
+                _targetMono = (MonoBehaviour)EditorGUILayout.ObjectField(ToolsHubLocalization.T("目标组件", "Target Component"), _targetMono, typeof(MonoBehaviour), true);
                 if (EditorGUI.EndChangeCheck())
                 {
                     RefreshFieldCache();
@@ -123,7 +127,7 @@ namespace StellarFramework.Editor
                     _selectedListObject = null;
                 }
 
-                if (GUILayout.Button("刷新字段缓存", GUILayout.Width(150)))
+                if (GUILayout.Button(ToolsHubLocalization.T("刷新字段缓存", "Refresh Field Cache"), GUILayout.Width(150)))
                 {
                     RefreshFieldCache();
                 }
@@ -164,7 +168,7 @@ namespace StellarFramework.Editor
         {
             using (new GUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(250), GUILayout.ExpandHeight(true)))
             {
-                EditorGUILayout.LabelField("可用集合字段", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(ToolsHubLocalization.T("可用集合字段", "Available Collection Fields"), EditorStyles.boldLabel);
                 _sidebarScroll = EditorGUILayout.BeginScrollView(_sidebarScroll);
 
                 foreach (var field in _cachedListFields)
@@ -253,7 +257,7 @@ namespace StellarFramework.Editor
                 GUI.SetNextControlName("SearchField");
                 _searchText = EditorGUILayout.TextField(_searchText, EditorStyles.toolbarSearchField, GUILayout.Width(200));
 
-                if (GUILayout.Button("搜索", EditorStyles.toolbarButton, GUILayout.Width(50)))
+                if (GUILayout.Button(ToolsHubLocalization.T("搜索", "Search"), EditorStyles.toolbarButton, GUILayout.Width(54)))
                 {
                     PerformDeepSearch(list);
                     GUI.FocusControl(null);
@@ -271,11 +275,11 @@ namespace StellarFramework.Editor
                 GUILayout.FlexibleSpace();
 
                 string countInfo = _hasPerformedSearch ? $"{_filteredIndices.Count}/{list.Count}" : $"{list.Count}";
-                EditorGUILayout.LabelField($"Count: {countInfo}", GUILayout.Width(80));
+                EditorGUILayout.LabelField(ToolsHubLocalization.T("数量: {0}", "Count: {0}", countInfo), GUILayout.Width(90));
 
                 if (!_isTargetArray)
                 {
-                    if (GUILayout.Button("Add", EditorStyles.toolbarButton, GUILayout.Width(40)))
+                    if (GUILayout.Button(ToolsHubLocalization.T("添加", "Add"), EditorStyles.toolbarButton, GUILayout.Width(44)))
                     {
                         Undo.RecordObject(_targetMono, "Add Item");
                         list.Add(CreateDefault(elemType));
@@ -316,7 +320,7 @@ namespace StellarFramework.Editor
                         bool newExpanded = EditorGUILayout.Foldout(isExpanded, typeName, true);
                         if (newExpanded != isExpanded) _foldoutCache[hash] = newExpanded;
 
-                        if (GUILayout.Button("Copy JSON", EditorStyles.miniButton, GUILayout.Width(80)))
+                        if (GUILayout.Button(ToolsHubLocalization.T("复制 JSON", "Copy JSON"), EditorStyles.miniButton, GUILayout.Width(80)))
                         {
                             CopyJsonNewtonsoft(oldVal);
                         }
@@ -419,7 +423,7 @@ namespace StellarFramework.Editor
 
             if (!hasDrawnAnyMember && depth == 0)
             {
-                EditorGUILayout.HelpBox($"未检测到数据 (Type: {type.Name})", MessageType.Warning);
+                EditorGUILayout.HelpBox(ToolsHubLocalization.T("未检测到数据 (类型: {0})", "No data detected (Type: {0})", type.Name), MessageType.Warning);
             }
         }
 
@@ -471,7 +475,7 @@ namespace StellarFramework.Editor
                     {
                         using (new GUILayout.HorizontalScope())
                         {
-                            EditorGUILayout.LabelField($"Element {i}", GUILayout.Width(70));
+                            EditorGUILayout.LabelField(ToolsHubLocalization.T("元素 {0}", "Element {0}", i), GUILayout.Width(76));
                             object item = list[i];
 
                             if (IsSimpleType(elementType))
@@ -530,7 +534,7 @@ namespace StellarFramework.Editor
                 EditorGUI.indentLevel++;
                 if (val == null)
                 {
-                    if (setValue != null && GUILayout.Button($"Create {type.Name}"))
+                    if (setValue != null && GUILayout.Button(ToolsHubLocalization.T("创建 {0}", "Create {0}", type.Name)))
                     {
                         try
                         {
@@ -543,7 +547,7 @@ namespace StellarFramework.Editor
                     }
                     else if (setValue == null)
                     {
-                        EditorGUILayout.LabelField("null (Read Only)");
+                        EditorGUILayout.LabelField(ToolsHubLocalization.T("null (只读)", "null (Read Only)"));
                     }
                 }
                 else

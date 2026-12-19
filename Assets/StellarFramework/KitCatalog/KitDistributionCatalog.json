@@ -1437,6 +1437,7 @@
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/ListSerializerWindow.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/ProjectSetupHubModule.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/QuickStartHubModule.cs",
+        "Assets/StellarFramework/Editor/StellarToolsHub/Modules/StellarMcpHubModule.cs",
         "Assets/StellarFramework/Editor/StellarToolsHub/Modules/DevTools"
       ],
       "requiredKits": [],

@@ -616,35 +616,50 @@ namespace StellarFramework.Editor.Modules
         private HybridCLRHotUpdateExportReport _lastReport;
 
         public override string Icon => "d_Assembly Icon";
-        public override string Description => "复制 HybridCLR 生成的 DLL 到 Assets，改名为 .dll.bytes，并生成 HotUpdateManifest.json。";
+        public override string Description => L(
+            "复制 HybridCLR 生成的 DLL 到 Assets，改名为 .dll.bytes，并生成 HotUpdateManifest.json。",
+            "Copy HybridCLR-generated DLLs to Assets as .dll.bytes and generate HotUpdateManifest.json.");
 
         public override void OnGUI()
         {
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
 
-            Section("生成产物");
+            Section(L("生成产物", "Generated Output"));
             EditorGUILayout.HelpBox(
-                "热更 DLL 目录：\n" +
-                HybridCLRHotUpdateAssetExporter.GetGeneratedHotUpdateSourceDirectory(target) + "\n\n" +
-                "AOT Metadata 目录：\n" +
-                HybridCLRHotUpdateAssetExporter.GetGeneratedAotSourceDirectory(target),
+                L("热更 DLL 目录：\n{0}\n\nAOT Metadata 目录：\n{1}",
+                  "HotUpdate DLL Directory:\n{0}\n\nAOT Metadata Directory:\n{1}",
+                  HybridCLRHotUpdateAssetExporter.GetGeneratedHotUpdateSourceDirectory(target),
+                  HybridCLRHotUpdateAssetExporter.GetGeneratedAotSourceDirectory(target)),
                 MessageType.Info);
 
-            Section("复制设置");
+            Section(L("复制设置", "Export Settings"));
             _copyAllWhenSettingsEmpty = EditorGUILayout.Toggle(
-                new GUIContent("设置为空时复制全部热更 DLL", "当 HybridCLR Settings 没有提供热更程序集列表时，复制生成目录下的所有热更 DLL。"),
+                new GUIContent(
+                    L("设置为空时复制全部热更 DLL", "Copy All HotUpdate DLLs If Empty"),
+                    L("当 HybridCLR Settings 没有提供热更程序集列表时，复制生成目录下的所有热更 DLL。",
+                      "Copy all generated hot-update DLLs when HybridCLR Settings has no hot-update assembly list.")),
                 _copyAllWhenSettingsEmpty);
             _hotUpdateAssemblies = EditorGUILayout.TextField(
-                new GUIContent("热更程序集", "可选。多个程序集用英文逗号分隔，例如 HotUpdate,GameLogic。留空时优先读取 HybridCLR Settings。"),
+                new GUIContent(
+                    L("热更程序集", "HotUpdate Assemblies"),
+                    L("可选。多个程序集用英文逗号分隔，例如 HotUpdate,GameLogic。留空时优先读取 HybridCLR Settings。",
+                      "Optional. Comma-separated assembly names (e.g. HotUpdate,GameLogic). Reads HybridCLR Settings when left empty.")),
                 _hotUpdateAssemblies);
             EditorGUILayout.HelpBox(
-                "热更程序集留空时优先读取 HybridCLR Settings；如果仍为空，可选择复制全部生成 DLL。多个值用英文逗号分隔。",
+                L("热更程序集留空时优先读取 HybridCLR Settings；如果仍为空，可选择复制全部生成 DLL。多个值用英文逗号分隔。",
+                  "When empty, reads HybridCLR Settings first; if still empty, can copy all generated DLLs. Separate multiple names with commas."),
                 MessageType.None);
             _aotAssemblies = EditorGUILayout.TextField(
-                new GUIContent("AOT Metadata", "要复制为 metadata .dll.bytes 的 AOT 程序集列表，多个值用英文逗号分隔。"),
+                new GUIContent(
+                    "AOT Metadata",
+                    L("要复制为 metadata .dll.bytes 的 AOT 程序集列表，多个值用英文逗号分隔。",
+                      "Comma-separated AOT assemblies to copy as metadata .dll.bytes.")),
                 _aotAssemblies);
 
-            if (PrimaryButton(new GUIContent("导出为 dll.bytes", "复制 HybridCLR 生成目录中的 DLL，改名为 .dll.bytes，计算 SHA256，并生成 HotUpdateManifest.json。"), GUILayout.Height(32)))
+            if (PrimaryButton(new GUIContent(
+                L("导出为 dll.bytes", "Export to .dll.bytes"),
+                L("复制 HybridCLR 生成目录中的 DLL，改名为 .dll.bytes，计算 SHA256，并生成 HotUpdateManifest.json。",
+                  "Copy generated HybridCLR DLLs as .dll.bytes, compute SHA-256 hashes, and generate HotUpdateManifest.json.")), GUILayout.Height(32)))
             {
                 _lastReport = HybridCLRHotUpdateAssetExporter.ExportGeneratedAssets(
                     target,
@@ -656,7 +671,8 @@ namespace StellarFramework.Editor.Modules
             }
 
             EditorGUILayout.HelpBox(
-                "按钮会复制 DLL、计算 SHA256，并写入 Assets/GameHotUpdate/Manifest/HotUpdateManifest.json。Manifest、DLL 与 AOT metadata 应由同一个 ResKit 内容后端一起发布。",
+                L("按钮会复制 DLL、计算 SHA256，并写入 Assets/GameHotUpdate/Manifest/HotUpdateManifest.json。Manifest、DLL 与 AOT metadata 应由同一个 ResKit 内容后端一起发布。",
+                  "Copies DLLs, computes SHA-256 hashes, and writes Assets/GameHotUpdate/Manifest/HotUpdateManifest.json. Publish the manifest, DLLs, and AOT metadata together via the same ResKit content backend."),
                 MessageType.None);
 
             DrawLastReport();
@@ -669,10 +685,12 @@ namespace StellarFramework.Editor.Modules
                 return;
             }
 
-            Section("上次结果");
+            Section(L("上次结果", "Last Result"));
             MessageType messageType = _lastReport.Success ? MessageType.Info : MessageType.Error;
             EditorGUILayout.HelpBox(
-                $"成功={_lastReport.Success}, 复制数量={_lastReport.CopiedCount}, 警告={_lastReport.Warnings.Count}, 错误={_lastReport.Errors.Count}",
+                L("成功={0}, 复制数量={1}, 警告={2}, 错误={3}",
+                  "Success={0}, Copied={1}, Warnings={2}, Errors={3}",
+                  _lastReport.Success, _lastReport.CopiedCount, _lastReport.Warnings.Count, _lastReport.Errors.Count),
                 messageType);
 
             _scroll = EditorGUILayout.BeginScrollView(_scroll, GUILayout.MinHeight(120));

@@ -19,7 +19,9 @@ namespace StellarFramework.Editor.Modules
     public class EventKitTrackerHubModule : ToolModule
     {
         public override string Icon => "d_EventSystem Icon";
-        public override string Description => "实时监控 EventKit 中所有活跃的强类型事件，定位事件流转与监听者泄漏。";
+        public override string Description => L(
+            "实时监控 EventKit 中所有活跃的强类型事件，定位事件流转与监听者泄漏。",
+            "Monitor all active strongly-typed events in EventKit in real time to trace event flow and listener leaks.");
 
         private bool _autoRefresh = true;
         private Vector2 _scrollPosition;
@@ -74,13 +76,13 @@ namespace StellarFramework.Editor.Modules
         {
             if (!Application.isPlaying)
             {
-                EditorGUILayout.HelpBox("事件链路追踪仅在游戏运行 (Play Mode) 时提供实时数据。", MessageType.Info);
+                EditorGUILayout.HelpBox(L("事件链路追踪仅在游戏运行 (Play Mode) 时提供实时数据。", "Event tracking provides live data only during Play Mode."), MessageType.Info);
                 return;
             }
 
             if (!_reflectionInitialized)
             {
-                EditorGUILayout.HelpBox("反射初始化失败，无法读取事件缓存。", MessageType.Error);
+                EditorGUILayout.HelpBox(L("反射初始化失败，无法读取事件缓存。", "Reflection initialization failed; unable to read event cache."), MessageType.Error);
                 return;
             }
 
@@ -93,18 +95,18 @@ namespace StellarFramework.Editor.Modules
         {
             using (new GUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                if (GUILayout.Button("手动刷新", EditorStyles.toolbarButton, GUILayout.Width(80)))
+                if (GUILayout.Button(L("手动刷新", "Refresh"), EditorStyles.toolbarButton, GUILayout.Width(80)))
                 {
                     RefreshSnapshots();
                 }
 
-                _autoRefresh = GUILayout.Toggle(_autoRefresh, "自动刷新 (1s)", EditorStyles.toolbarButton,
-                    GUILayout.Width(100));
+                _autoRefresh = GUILayout.Toggle(_autoRefresh, L("自动刷新 (1s)", "Auto Refresh (1s)"), EditorStyles.toolbarButton,
+                    GUILayout.Width(115));
 
                 GUILayout.FlexibleSpace();
 
                 int totalListeners = _snapshots.Sum(s => s.ListenerCount);
-                GUILayout.Label($"活跃事件类: {_snapshots.Count} | 监听者总数: {totalListeners}", EditorStyles.miniLabel);
+                GUILayout.Label(L("活跃事件类: {0} | 监听者总数: {1}", "Active Events: {0} | Total Listeners: {1}", _snapshots.Count, totalListeners), EditorStyles.miniLabel);
             }
         }
 
@@ -222,7 +224,7 @@ namespace StellarFramework.Editor.Modules
             }
             else
             {
-                ls.TargetName = "Static Method";
+                ls.TargetName = L("静态方法", "Static Method");
             }
 
             // 识别编译器生成的闭包 (Lambda)
@@ -241,7 +243,7 @@ namespace StellarFramework.Editor.Modules
                 GUILayout.Space(20);
                 GUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
-                GUILayout.Label("当前无活跃事件", EditorStyles.centeredGreyMiniLabel);
+                GUILayout.Label(L("当前无活跃事件", "No active events"), EditorStyles.centeredGreyMiniLabel);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
                 return;
@@ -275,8 +277,8 @@ namespace StellarFramework.Editor.Modules
                         GUILayout.Label($"[{snap.EventCategory}]", EditorStyles.miniLabel, GUILayout.Width(80));
                         GUI.contentColor = Color.white;
 
-                        GUILayout.Label($"Listeners: {snap.ListenerCount}", EditorStyles.boldLabel,
-                            GUILayout.Width(80));
+                        GUILayout.Label(L("监听者: {0}", "Listeners: {0}", snap.ListenerCount), EditorStyles.boldLabel,
+                            GUILayout.Width(90));
                     }
 
                     // 3. 现在这里可以正常访问到 isExp 了

@@ -21,6 +21,7 @@ namespace StellarFramework.Editor.Modules
     public sealed class QuickStartEntry
     {
         public string Title;
+        public string TitleEn;
         public string Description;
         public QuickStartActionKind ActionKind;
         public string TargetPath;
@@ -51,8 +52,10 @@ namespace StellarFramework.Editor.Modules
             {
                 new QuickStartEntry
                 {
-                    Title = "0. 一键生成新项目骨架 (New Game Setup)",
-                    Description = "30 秒生成符合 2.0 黄金路径的 Architecture + StellarBootstrapBase + StellarUIPanel 起步代码，直接开始业务开发。",
+                    Title = ToolsHubLocalization.T("0. 一键生成新项目骨架 (New Game Setup)", "0. Generate New Project Scaffold (New Game Setup)"),
+                    Description = ToolsHubLocalization.T(
+                        "30 秒生成符合 2.0 黄金路径的 Architecture + StellarBootstrapBase + StellarUIPanel 起步代码，直接开始业务开发。",
+                        "Generate 2.0 golden-path Architecture + StellarBootstrapBase + StellarUIPanel starter code in 30 seconds and start building."),
                     ActionKind = QuickStartActionKind.OpenModule,
                     TargetPath = ProjectSetupModuleKey,
                     Group = "30 分钟上手",
@@ -61,7 +64,10 @@ namespace StellarFramework.Editor.Modules
                 new QuickStartEntry
                 {
                     Title = "1. 运行坦克大战 Framework Demo",
-                    Description = "体验战斗闭环，并在 SYSTEMS 面板查看配置、存档、状态机、事件、对象池、本地化、热更与屏幕适配。",
+                    TitleEn = "1. Run Tank Arena Framework Demo",
+                    Description = ToolsHubLocalization.T(
+                        "体验战斗闭环，并在 SYSTEMS 面板查看配置、存档、状态机、事件、对象池、本地化、热更与屏幕适配。",
+                        "Try the combat loop and inspect Config, Save, FSM, Events, Pool, Localization, Hot Update, and Screen Adaptation in the SYSTEMS panel."),
                     ActionKind = QuickStartActionKind.OpenScene,
                     TargetPath = FrameworkDemoScenePath,
                     Group = "30 分钟上手",
@@ -69,8 +75,10 @@ namespace StellarFramework.Editor.Modules
                 },
                 new QuickStartEntry
                 {
-                    Title = "2. 阅读快速开始",
-                    Description = "按业务需求选择 Kit，并通过 2.0 黄金路径最小代码片段快速接入。",
+                    Title = ToolsHubLocalization.T("2. 阅读快速开始", "2. Read Quick Start Guide"),
+                    Description = ToolsHubLocalization.T(
+                        "按业务需求选择 Kit，并通过 2.0 黄金路径最小代码片段快速接入。",
+                        "Choose Kits for your project and integrate quickly using minimal 2.0 golden-path code snippets."),
                     ActionKind = QuickStartActionKind.OpenDoc,
                     TargetPath = QuickStartDocPath,
                     Group = "30 分钟上手",
@@ -78,8 +86,10 @@ namespace StellarFramework.Editor.Modules
                 },
                 new QuickStartEntry
                 {
-                    Title = "3. 打开内置文档中心 (Docs)",
-                    Description = "在 Unity 内直接浏览当前工程已安装的全部 Kit 说明文档、源码文档与 ToolsHub 指南。",
+                    Title = ToolsHubLocalization.T("3. 打开内置文档中心 (Docs)", "3. Open Built-in Documentation Center (Docs)"),
+                    Description = ToolsHubLocalization.T(
+                        "在 Unity 内直接浏览当前工程已安装的全部 Kit 说明文档、源码文档与 ToolsHub 指南。",
+                        "Browse all installed Kit guides, source docs, and ToolsHub manuals right inside Unity."),
                     ActionKind = QuickStartActionKind.OpenModule,
                     TargetPath = DocumentationModuleKey,
                     Group = "30 分钟上手",
@@ -87,8 +97,10 @@ namespace StellarFramework.Editor.Modules
                 },
                 new QuickStartEntry
                 {
-                    Title = "定位 FrameworkDoc 总索引",
-                    Description = "查看完整 Kit / Adapter / ToolsHub 文档索引；各 Kit 不再维护独立 Sample 场景。",
+                    Title = ToolsHubLocalization.T("定位 FrameworkDoc 总索引", "Locate FrameworkDoc Master Index"),
+                    Description = ToolsHubLocalization.T(
+                        "查看完整 Kit / Adapter / ToolsHub 文档索引；各 Kit 不再维护独立 Sample 场景。",
+                        "Open the complete Kit / Adapter / ToolsHub documentation index; individual Kits no longer maintain separate sample scenes."),
                     ActionKind = QuickStartActionKind.OpenDoc,
                     TargetPath = FrameworkDocIndexPath,
                     Group = "常用入口",
@@ -96,16 +108,20 @@ namespace StellarFramework.Editor.Modules
                 },
                 new QuickStartEntry
                 {
-                    Title = "环境检查",
-                    Description = "按当前工程实际安装的 Kit 检查运行配置、AI Skills 与可选后端状态。",
+                    Title = ToolsHubLocalization.T("环境检查", "Environment Check"),
+                    Description = ToolsHubLocalization.T(
+                        "按当前工程实际安装的 Kit 检查运行配置、AI Skills 与可选后端状态。",
+                        "Check runtime settings, AI Skills, and optional backend status based on the Kits installed in this project."),
                     ActionKind = QuickStartActionKind.ValidateEnvironment,
                     Group = "常用入口",
                     Order = 10
                 },
                 new QuickStartEntry
                 {
-                    Title = "快速开始",
-                    Description = "打开快速开始文档，按业务场景复制模板跑通框架。",
+                    Title = ToolsHubLocalization.T("快速开始", "Quick Start"),
+                    Description = ToolsHubLocalization.T(
+                        "打开快速开始文档，按业务场景复制模板跑通框架。",
+                        "Open the Quick Start guide and copy scenario templates to get up and running."),
                     ActionKind = QuickStartActionKind.OpenDoc,
                     TargetPath = QuickStartDocPath,
                     Group = "常用入口",
@@ -114,7 +130,9 @@ namespace StellarFramework.Editor.Modules
                 new QuickStartEntry
                 {
                     Title = "UIKit Guide",
-                    Description = "唯一 UI 门户、StellarUIPanel、多实例弹窗、子视图与堆栈管理。",
+                    Description = ToolsHubLocalization.T(
+                        "唯一 UI 门户、StellarUIPanel、多实例弹窗、子视图与堆栈管理。",
+                        "Single UI entry point, StellarUIPanel, multi-instance popups, sub-views, and stack management."),
                     ActionKind = QuickStartActionKind.OpenDoc,
                     TargetPath = UIKitGuidePath,
                     Group = "常用入口",
@@ -123,7 +141,9 @@ namespace StellarFramework.Editor.Modules
                 new QuickStartEntry
                 {
                     Title = "ResKit Guide",
-                    Description = "统一资源门户、ResScope 生命周期与后端选择规则。",
+                    Description = ToolsHubLocalization.T(
+                        "统一资源门户、ResScope 生命周期与后端选择规则。",
+                        "Unified resource portal, ResScope lifecycle, and backend selection rules."),
                     ActionKind = QuickStartActionKind.OpenDoc,
                     TargetPath = ResKitGuidePath,
                     Group = "常用入口",
@@ -132,7 +152,9 @@ namespace StellarFramework.Editor.Modules
                 new QuickStartEntry
                 {
                     Title = "ResKit Code Update Guide",
-                    Description = "可选代码热更扩展：通过 ResKit 读取 Manifest、DLL 与 AOT metadata，再进入 HybridCLR 热更程序集。",
+                    Description = ToolsHubLocalization.T(
+                        "可选代码热更扩展：通过 ResKit 读取 Manifest、DLL 与 AOT metadata，再进入 HybridCLR 热更程序集。",
+                        "Optional code hot-update extension: load Manifest, DLLs, and AOT metadata via ResKit, then enter HybridCLR hot-update assemblies."),
                     ActionKind = QuickStartActionKind.OpenDoc,
                     TargetPath = HybridCLRGuidePath,
                     Group = "常用入口",
@@ -145,9 +167,6 @@ namespace StellarFramework.Editor.Modules
     [StellarTool("Quick Start", "Start Here", -1000)]
     public sealed class QuickStartHubModule : ToolModule
     {
-        private const string WelcomeTitle = "欢迎使用 StellarFramework";
-        private const string WelcomeButtonLabel = "进入 30 分钟上手";
-
         private sealed class EnvironmentCheckResult
         {
             public string Name;
@@ -157,15 +176,19 @@ namespace StellarFramework.Editor.Modules
 
         private readonly List<QuickStartEntry> _entries = new List<QuickStartEntry>();
         private readonly List<EnvironmentCheckResult> _checks = new List<EnvironmentCheckResult>();
+        private ToolsHubLanguage _cachedLanguage;
         private bool _showWelcomePortal = true;
         private bool _hasFrameworkDemo;
         private EditorApplication.CallbackFunction _pendingEnvironmentRefreshAction;
 
         public override string Icon => "d_UnityEditor.ConsoleWindow";
-        public override string Description => "新人第一入口：按当前工程环境引导生成项目骨架、阅读已安装 Kit 文档并检查环境。";
+        public override string Description => L(
+            "新人第一入口：按当前工程环境引导生成项目骨架、阅读已安装 Kit 文档并检查环境。",
+            "First stop for new projects: scaffold starter code, browse installed Kit docs, and run environment diagnostics.");
 
         public override void OnEnable()
         {
+            _cachedLanguage = ToolsHubLocalization.Current;
             _entries.Clear();
             _entries.AddRange(FrameworkQuickStartCatalog.BuildDefaultEntries().OrderBy(entry => entry.Order));
             _checks.Clear();
@@ -184,6 +207,17 @@ namespace StellarFramework.Editor.Modules
 
         public override void OnGUI()
         {
+            if (_cachedLanguage != ToolsHubLocalization.Current)
+            {
+                _cachedLanguage = ToolsHubLocalization.Current;
+                _entries.Clear();
+                _entries.AddRange(FrameworkQuickStartCatalog.BuildDefaultEntries().OrderBy(entry => entry.Order));
+                if (_checks.Count > 0)
+                {
+                    RefreshEnvironmentChecks();
+                }
+            }
+
             if (_showWelcomePortal)
             {
                 DrawWelcomePortal();
@@ -193,7 +227,7 @@ namespace StellarFramework.Editor.Modules
             using (new GUILayout.HorizontalScope())
             {
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("返回欢迎页", GUILayout.Width(120), GUILayout.Height(24)))
+                if (GUILayout.Button(L("返回欢迎页", "Back to Welcome"), GUILayout.Width(130), GUILayout.Height(24)))
                 {
                     _showWelcomePortal = true;
                     GUI.FocusControl(null);
@@ -201,22 +235,27 @@ namespace StellarFramework.Editor.Modules
                 }
             }
 
-            Section("快速上手");
+            Section(L("快速上手", "Quick Start"));
             DrawGroupedEntries("30 分钟上手");
 
-            Section("2.0 黄金路径速览");
-            EditorGUILayout.HelpBox(
+            Section(L("2.0 黄金路径速览", "2.0 Golden Path Overview"));
+            EditorGUILayout.HelpBox(L(
                 "启动编排：继承 StellarBootstrapBase，按 5 阶段有序初始化并自动销毁 Architecture<T>\n" +
                 "架构边界：Model 仅暴露 IReadOnlyModel / IReadOnlyBindable* 给 View，所有写操作归 Service\n" +
                 "UI 面板：优先继承 StellarUIPanel（自动 OnBind/OnUnbind + RegisterCleanup 防泄漏）\n" +
                 "资源管理：业务统一走 ResKit / ResScope（Resources 本地、Addressables 常规、YooAsset 内容热更、HybridCLR 代码热更）\n" +
                 "高频服务：SaveKit.RegisterSimple / SettingsKit.QuickStart / PoolKit.Spawn / LogKit.EnableFileLogging",
+                "Bootstrap: Inherit StellarBootstrapBase for 5-stage ordered init and automatic Architecture<T> disposal\n" +
+                "Boundaries: Models expose only IReadOnlyModel / IReadOnlyBindable* to Views; all writes belong in Services\n" +
+                "UI Panels: Inherit StellarUIPanel (automatic OnBind/OnUnbind + RegisterCleanup to prevent leaks)\n" +
+                "Resources: Route all loading via ResKit / ResScope (Resources, Addressables, YooAsset content update, HybridCLR code update)\n" +
+                "Core Services: SaveKit.RegisterSimple / SettingsKit.QuickStart / PoolKit.Spawn / LogKit.EnableFileLogging"),
                 MessageType.Info);
 
-            Section("当前工程环境检查");
+            Section(L("当前工程环境检查", "Environment Diagnostics"));
             DrawEnvironmentChecks();
 
-            Section("当前工程可用文档与入口");
+            Section(L("当前工程可用文档与入口", "Available Docs & Shortcuts"));
             DrawGroupedEntries("常用入口");
         }
 
@@ -242,19 +281,21 @@ namespace StellarFramework.Editor.Modules
                     };
 
                     GUILayout.Space(16f);
-                    GUILayout.Label(WelcomeTitle, titleStyle);
+                    GUILayout.Label(L("欢迎使用 StellarFramework", "Welcome to StellarFramework"), titleStyle);
                     GUILayout.Space(10f);
                     GUILayout.Label(
                         _hasFrameworkDemo
-                            ? "当前为包含完整案例的框架工程：可先运行坦克大战 Framework Demo 体验 Kits 协作，也可直接用「新项目向导」生成 2.0 起步骨架。"
-                            : "StellarFramework 2.0 已就绪！可点击下方「一键生成新项目骨架」30 秒创建可运行的 MSV + Bootstrap + UIPanel 起步项目，或进入上手页查看已安装模块与文档。",
+                            ? L("当前为包含完整案例的框架工程：可先运行坦克大战 Framework Demo 体验 Kits 协作，也可直接用「新项目向导」生成 2.0 起步骨架。",
+                                "This project includes the full Framework Demo: run Tank Arena to see Kits working together, or use New Project Setup to generate a 2.0 starter scaffold.")
+                            : L("StellarFramework 2.0 已就绪！可点击下方「一键生成新项目骨架」30 秒创建可运行的 MSV + Bootstrap + UIPanel 起步项目，或进入上手页查看已安装模块与文档。",
+                                "StellarFramework 2.0 is ready! Click \"Generate Project Scaffold\" below to create a runnable MSV + Bootstrap + UIPanel starter in 30 seconds, or open the guide to inspect installed modules and docs."),
                         bodyStyle);
                     GUILayout.Space(16f);
 
                     using (new GUILayout.HorizontalScope())
                     {
                         GUILayout.FlexibleSpace();
-                        if (PrimaryButton("一键生成新项目骨架", GUILayout.Width(200), GUILayout.Height(42)))
+                        if (PrimaryButton(L("一键生成新项目骨架", "Generate Project Scaffold"), GUILayout.Width(210), GUILayout.Height(42)))
                         {
                             StellarFrameworkTools.OpenModule<ProjectSetupHubModule>();
                             GUI.FocusControl(null);
@@ -262,7 +303,7 @@ namespace StellarFramework.Editor.Modules
                         }
 
                         GUILayout.Space(12f);
-                        if (PrimaryButton(WelcomeButtonLabel, GUILayout.Width(200), GUILayout.Height(42)))
+                        if (PrimaryButton(L("进入 30 分钟上手", "Start 30-Min Guide"), GUILayout.Width(210), GUILayout.Height(42)))
                         {
                             _showWelcomePortal = false;
                             GUI.FocusControl(null);
@@ -274,8 +315,10 @@ namespace StellarFramework.Editor.Modules
                     GUILayout.Space(12f);
                     EditorGUILayout.HelpBox(
                         _hasFrameworkDemo
-                            ? "建议顺序：运行 Framework Demo -> 使用新项目向导 -> 在文档中心按需查阅 Kit Guide。"
-                            : "建议顺序：新项目向导生成骨架 -> 在场景挂载 Bootstrap 运行 -> 在文档中心查阅当前已安装 Kit 的 Guide。",
+                            ? L("建议顺序：运行 Framework Demo -> 使用新项目向导 -> 在文档中心按需查阅 Kit Guide。",
+                                "Recommended flow: Run Framework Demo -> Use New Project Setup -> Read Kit Guides in Documentation.")
+                            : L("建议顺序：新项目向导生成骨架 -> 在场景挂载 Bootstrap 运行 -> 在文档中心查阅当前已安装 Kit 的 Guide。",
+                                "Recommended flow: Generate scaffold in New Project Setup -> Attach Bootstrap in scene & Play -> Read installed Kit Guides in Documentation."),
                         MessageType.Info);
                     GUILayout.Space(8f);
                 }
@@ -309,7 +352,8 @@ namespace StellarFramework.Editor.Modules
                 renderedCount++;
                 using (new GUILayout.VerticalScope(EditorStyles.helpBox))
                 {
-                    GUILayout.Label(entry.Title, EditorStyles.boldLabel);
+                    string displayTitle = string.IsNullOrEmpty(entry.TitleEn) ? entry.Title : L(entry.Title, entry.TitleEn);
+                    GUILayout.Label(displayTitle, EditorStyles.boldLabel);
                     GUILayout.Label(entry.Description, EditorStyles.wordWrappedMiniLabel);
                     GUILayout.Space(4f);
 
@@ -322,13 +366,16 @@ namespace StellarFramework.Editor.Modules
 
             if (renderedCount == 0)
             {
-                EditorGUILayout.HelpBox("当前分组暂无额外本地文件入口，可点击「文档中心 (Docs)」浏览工程内所有文档。", MessageType.Info);
+                EditorGUILayout.HelpBox(
+                    L("当前分组暂无额外本地文件入口，可点击「文档中心 (Docs)」浏览工程内所有文档。",
+                      "No additional local file shortcuts in this group. Open Documentation (Docs) to browse all project docs."),
+                    MessageType.Info);
             }
         }
 
         private void DrawEnvironmentChecks()
         {
-            if (PrimaryButton("刷新环境检查", GUILayout.Height(28)))
+            if (PrimaryButton(L("刷新环境检查", "Refresh Environment Check"), GUILayout.Height(28)))
             {
                 QueueEnvironmentCheckRefresh();
             }
@@ -337,14 +384,17 @@ namespace StellarFramework.Editor.Modules
 
             if (_checks.Count == 0)
             {
-                EditorGUILayout.HelpBox("点击“刷新环境检查”，即可按当前工程实际安装的 Kits 执行只读体检（不会创建或修改任何资产）。", MessageType.Info);
+                EditorGUILayout.HelpBox(
+                    L("点击“刷新环境检查”，即可按当前工程实际安装的 Kits 执行只读体检（不会创建或修改任何资产）。",
+                      "Click \"Refresh Environment Check\" to run a read-only diagnostic for installed Kits (no assets will be created or modified)."),
+                    MessageType.Info);
                 return;
             }
 
             foreach (EnvironmentCheckResult check in _checks)
             {
                 MessageType messageType = check.Passed ? MessageType.Info : MessageType.Warning;
-                string status = check.Passed ? "就绪" : "待配置";
+                string status = check.Passed ? L("就绪", "Ready") : L("待配置", "Needs Setup");
                 EditorGUILayout.HelpBox($"[{status}] {check.Name}\n{check.Details}", messageType);
             }
         }
@@ -433,29 +483,34 @@ namespace StellarFramework.Editor.Modules
 
             _checks.Add(new EnvironmentCheckResult
             {
-                Name = $"已安装 StellarFramework 运行时模块 ({installedKits.Length})",
+                Name = L("已安装 StellarFramework 运行时模块 ({0})", "Installed StellarFramework Runtime Modules ({0})", installedKits.Length),
                 Passed = installedKits.Length > 0,
                 Details = installedKits.Length > 0
                     ? string.Join(", ", installedKits.Select(name => name.Replace("StellarFramework.", string.Empty)))
-                    : "未检测到 StellarFramework 运行时程序集，请确认框架已正确导入并编译通过。"
+                    : L("未检测到 StellarFramework 运行时程序集，请确认框架已正确导入并编译通过。",
+                        "No StellarFramework runtime assemblies detected. Please verify the framework is imported and compiles cleanly.")
             });
 
             bool hasAgentsMd = File.Exists(ToAbsoluteProjectPath("AGENTS.md"));
             bool hasSkillsDir = Directory.Exists(ToAbsoluteProjectPath(".agents/skills"));
             _checks.Add(new EnvironmentCheckResult
             {
-                Name = "AI Skills 配置状态",
+                Name = L("AI Skills 配置状态", "AI Skills Status"),
                 Passed = true,
                 Details = hasAgentsMd && hasSkillsDir
-                    ? "已检测到根目录 AGENTS.md 与 .agents/skills/，AI 编程助手将自动遵循 StellarFramework 2.0 契约。"
-                    : "未检测到 .agents/skills/（可选）。如需让 AI 助手精准生成 2.0 代码，可将主仓库的 AGENTS.md 与 .agents/skills/ 复制到工程根目录。"
+                    ? L("已检测到根目录 AGENTS.md 与 .agents/skills/，AI 编程助手将自动遵循 StellarFramework 2.0 契约。",
+                        "Detected root AGENTS.md and .agents/skills/. AI coding assistants will automatically follow StellarFramework 2.0 contracts.")
+                    : L("未检测到 .agents/skills/（可选）。如需让 AI 助手精准生成 2.0 代码，可将主仓库的 AGENTS.md 与 .agents/skills/ 复制到工程根目录。",
+                        ".agents/skills/ not detected (optional). Deploy AGENTS.md and .agents/skills/ via AI Skills Assistant to guide AI assistants on 2.0 APIs.")
             });
 
             if (_hasFrameworkDemo)
             {
-                AddPathCheck("Framework Demo 已存在",
+                AddPathCheck(
+                    L("Framework Demo 已存在", "Framework Demo Present"),
                     FrameworkQuickStartCatalog.FrameworkDemoScenePath,
-                    "坦克大战 Demo 展示基础 Kits 的协作方式；热更交付另由发布验证门禁检查。");
+                    L("坦克大战 Demo 展示基础 Kits 的协作方式；热更交付另由发布验证门禁检查。",
+                      "The Tank Arena demo showcases core Kit collaboration; hot-update delivery is validated separately by release gates."));
             }
 
             if (HasAssembly("StellarFramework.UIKit"))
@@ -465,11 +520,13 @@ namespace StellarFramework.Editor.Modules
                                  File.Exists(ToAbsoluteProjectPath("Assets/StellarFramework/Resources/UIPanel/UIRoot.prefab"));
                 _checks.Add(new EnvironmentCheckResult
                 {
-                    Name = "UIKit UIRoot 状态",
+                    Name = L("UIKit UIRoot 状态", "UIKit UIRoot Status"),
                     Passed = true,
                     Details = hasUiRoot
-                        ? "已检测到 UIRoot 预制体，可直接通过 UIKit.Open / OpenAsync 打开面板。"
-                        : "当前工程尚未创建 Resources/.../UIRoot.prefab。若使用 UIKit，请先在项目 Resources 目录下准备 UIRoot 或通过 UIKit 工具初始化；不使用 UIKit 可忽略。"
+                        ? L("已检测到 UIRoot 预制体，可直接通过 UIKit.Open / OpenAsync 打开面板。",
+                            "UIRoot prefab detected. You can open panels directly via UIKit.Open / OpenAsync.")
+                        : L("当前工程尚未创建 Resources/.../UIRoot.prefab。若使用 UIKit，请先在项目 Resources 目录下准备 UIRoot 或通过 UIKit 工具初始化；不使用 UIKit 可忽略。",
+                            "No Resources/.../UIRoot.prefab found. If using UIKit, prepare UIRoot under Resources or initialize via UIKit Tools; ignore if unused.")
                 });
             }
 
@@ -479,11 +536,12 @@ namespace StellarFramework.Editor.Modules
                 bool hasRuntimeSettingsAsset = !string.IsNullOrEmpty(resKitSettingsAssetPath);
                 _checks.Add(new EnvironmentCheckResult
                 {
-                    Name = "ResKit 运行时配置",
+                    Name = L("ResKit 运行时配置", "ResKit Runtime Settings"),
                     Passed = true,
                     Details = hasRuntimeSettingsAsset
-                        ? $"已找到 {resKitSettingsAssetPath}，将使用自定义 ResKit 默认配置。"
-                        : "未检测到自定义 Resources/ResKitRuntimeSettings.asset，ResKit 将自动使用内置默认配置（Resources 后端可直接运行）。"
+                        ? L("已找到 {0}，将使用自定义 ResKit 默认配置。", "Found {0}; custom ResKit default settings will be used.", resKitSettingsAssetPath)
+                        : L("未检测到自定义 Resources/ResKitRuntimeSettings.asset，ResKit 将自动使用内置默认配置（Resources 后端可直接运行）。",
+                            "No custom Resources/ResKitRuntimeSettings.asset found. ResKit will use built-in defaults (Resources backend works out of the box).")
                 });
             }
 
@@ -492,11 +550,13 @@ namespace StellarFramework.Editor.Modules
                 bool addressablesAvailable = Type.GetType("UnityEngine.AddressableAssets.Addressables, Unity.Addressables") != null;
                 _checks.Add(new EnvironmentCheckResult
                 {
-                    Name = "Addressables 后端状态",
+                    Name = L("Addressables 后端状态", "Addressables Backend Status"),
                     Passed = addressablesAvailable,
                     Details = addressablesAvailable
-                        ? "已检测到 Unity.Addressables，可作为 ResKit 的 Load/Release 后端使用。"
-                        : "已安装 ResKit Addressables 适配器，但缺少 com.unity.addressables UPM 包。"
+                        ? L("已检测到 Unity.Addressables，可作为 ResKit 的 Load/Release 后端使用。",
+                            "Unity.Addressables detected and available as a ResKit Load/Release backend.")
+                        : L("已安装 ResKit Addressables 适配器，但缺少 com.unity.addressables UPM 包。",
+                            "ResKit Addressables adapter is installed, but the com.unity.addressables UPM package is missing.")
                 });
             }
 
@@ -506,11 +566,12 @@ namespace StellarFramework.Editor.Modules
                 bool hasAbOutput = Directory.Exists(ToAbsoluteProjectPath(abPlatformFolder));
                 _checks.Add(new EnvironmentCheckResult
                 {
-                    Name = "AssetBundle 产物目录",
+                    Name = L("AssetBundle 产物目录", "AssetBundle Output Directory"),
                     Passed = hasAbOutput,
                     Details = hasAbOutput
-                        ? $"已检测到 {abPlatformFolder}，可直接验证 ResKit 的 AB 链路。"
-                        : $"尚未检测到 {abPlatformFolder}。使用 AB 后端前请先在 Tools Hub「资源打包 (AssetBundle)」构建产物。"
+                        ? L("已检测到 {0}，可直接验证 ResKit 的 AB 链路。", "Detected {0}; ready to verify the ResKit AssetBundle pipeline.", abPlatformFolder)
+                        : L("尚未检测到 {0}。使用 AB 后端前请先在 Tools Hub「资源打包 (AssetBundle)」构建产物。",
+                            "{0} not found yet. Build bundles in Tools Hub \"AssetBundle Tools\" before using the AB backend.", abPlatformFolder)
                 });
             }
 
@@ -521,10 +582,15 @@ namespace StellarFramework.Editor.Modules
                 bool hybridClrEnabled = IsScriptingDefineEnabled("HYBRIDCLR_ENABLE");
                 _checks.Add(new EnvironmentCheckResult
                 {
-                    Name = "HybridCLR 代码热更状态",
+                    Name = L("HybridCLR 代码热更状态", "HybridCLR Code Hot-Update Status"),
                     Passed = true,
-                    Details = $"HotUpdateSettings={(hasHotUpdateSettingsAsset ? hotUpdateSettingsAssetPath : "未配置")} | " +
-                              $"HYBRIDCLR_ENABLE={(hybridClrEnabled ? "已开启" : "未开启（开发期可关闭，发版热更前再开启）")}"
+                    Details = L(
+                        "HotUpdateSettings={0} | HYBRIDCLR_ENABLE={1}",
+                        "HotUpdateSettings={0} | HYBRIDCLR_ENABLE={1}",
+                        hasHotUpdateSettingsAsset ? hotUpdateSettingsAssetPath : L("未配置", "Not Configured"),
+                        hybridClrEnabled
+                            ? L("已开启", "Enabled")
+                            : L("未开启（开发期可关闭，发版热更前再开启）", "Disabled (can stay off during dev; enable before hot-update builds)"))
                 });
             }
         }
@@ -544,7 +610,9 @@ namespace StellarFramework.Editor.Modules
                 Passed = exists,
                 Details = exists
                     ? $"{assetPath}\n{details}"
-                    : $"{assetPath}\n该入口缺失，请检查工程完整性或重新导入对应框架资产。"
+                    : L("{0}\n该入口缺失，请检查工程完整性或重新导入对应框架资产。",
+                        "{0}\nThis entry is missing. Please verify project integrity or re-import the corresponding framework assets.",
+                        assetPath)
             });
         }
 
@@ -553,15 +621,15 @@ namespace StellarFramework.Editor.Modules
             switch (actionKind)
             {
                 case QuickStartActionKind.OpenModule:
-                    return "立即打开";
+                    return L("立即打开", "Open");
                 case QuickStartActionKind.OpenScene:
-                    return "打开场景";
+                    return L("打开场景", "Open Scene");
                 case QuickStartActionKind.OpenDoc:
-                    return "定位文档";
+                    return L("定位文档", "Locate Doc");
                 case QuickStartActionKind.ValidateEnvironment:
-                    return "刷新检查";
+                    return L("刷新检查", "Run Check");
                 default:
-                    return "执行";
+                    return L("执行", "Run");
             }
         }
 

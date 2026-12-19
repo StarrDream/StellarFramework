@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Framework Documentation / 框架文档索引
+    url: https://github.com/StarrDream/StellarFramework/blob/main/Assets/StellarFramework/FrameworkDoc/README.md
+    about: Browse setup guides, MSV architecture docs, and per-Kit references. / 查阅快速开始、MSV 架构与各 Kit 说明文档。
+  - name: Development Repository / 开发源码仓 (StellarFramework.Dev)
+    url: https://github.com/StarrDream/StellarFramework.Dev
+    about: Source of truth repository for code contributions and test suites. / 代码贡献、完整测试套件与发布源码仓库。

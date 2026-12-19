@@ -17,7 +17,9 @@ namespace StellarFramework.Editor.Modules
     public class BatchRenameModule : ToolModule
     {
         public override string Icon => "d_TextAsset Icon";
-        public override string Description => "支持前缀、后缀、数字编号替换。支持场景物体和资源文件。";
+        public override string Description => L(
+            "支持前缀、后缀、数字编号替换。支持场景物体和资源文件。",
+            "Batch rename with prefix, suffix, and numbered indexing for scene objects and project assets.");
 
         private string _renameBase = "Object";
         private string _renamePrefix = "";
@@ -30,20 +32,20 @@ namespace StellarFramework.Editor.Modules
         {
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                _renameReplaceAll = EditorGUILayout.Toggle("完全替换原名", _renameReplaceAll);
-                if (_renameReplaceAll) _renameBase = EditorGUILayout.TextField("基础名", _renameBase);
+                _renameReplaceAll = EditorGUILayout.Toggle(L("完全替换原名", "Replace Original Name"), _renameReplaceAll);
+                if (_renameReplaceAll) _renameBase = EditorGUILayout.TextField(L("基础名", "Base Name"), _renameBase);
 
                 using (new GUILayout.HorizontalScope())
                 {
-                    _renamePrefix = EditorGUILayout.TextField("前缀", _renamePrefix);
-                    _renameSuffix = EditorGUILayout.TextField("后缀", _renameSuffix);
+                    _renamePrefix = EditorGUILayout.TextField(L("前缀", "Prefix"), _renamePrefix);
+                    _renameSuffix = EditorGUILayout.TextField(L("后缀", "Suffix"), _renameSuffix);
                 }
 
-                _renameStartIndex = EditorGUILayout.IntField("起始编号", _renameStartIndex);
-                _renameDigits = EditorGUILayout.IntSlider("编号位数", _renameDigits, 1, 5);
+                _renameStartIndex = EditorGUILayout.IntField(L("起始编号", "Start Index"), _renameStartIndex);
+                _renameDigits = EditorGUILayout.IntSlider(L("编号位数", "Index Digits"), _renameDigits, 1, 5);
 
                 GUILayout.Space(10);
-                if (PrimaryButton("执行重命名"))
+                if (PrimaryButton(L("执行重命名", "Rename Selected")))
                 {
                     ExecuteRename();
                 }
@@ -55,7 +57,7 @@ namespace StellarFramework.Editor.Modules
             Object[] os = Selection.objects;
             if (os.Length == 0)
             {
-                Window.ShowNotification(new GUIContent("未选中任何对象"));
+                Window.ShowNotification(new GUIContent(L("未选中任何对象", "No objects selected")));
                 return;
             }
 
@@ -81,7 +83,9 @@ namespace StellarFramework.Editor.Modules
     public class TransformToolsModule : ToolModule
     {
         public override string Icon => "d_MoveTool";
-        public override string Description => "包含物理对齐、阵列复制、随机变换、等距对齐等功能。";
+        public override string Description => L(
+            "包含物理对齐、阵列复制、随机变换、等距对齐等功能。",
+            "Includes physics ground snap, offset duplication, random transforms, and alignment/distribution.");
 
         // Physics Snap
         private int _groundLayerMask = -1;
@@ -100,41 +104,44 @@ namespace StellarFramework.Editor.Modules
 
         public override void OnGUI()
         {
-            Section("物理对齐 (Snap to Ground)");
+            Section(L("物理对齐 (Snap to Ground)", "Physics Align (Snap to Ground)"));
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                _groundLayerMask = EditorGUILayout.MaskField("地面层级", _groundLayerMask,
+                _groundLayerMask = EditorGUILayout.MaskField(L("地面层级", "Ground Layers"), _groundLayerMask,
                     UnityEditorInternal.InternalEditorUtility.layers);
-                if (PrimaryButton("⬇️ 选中物体对齐地面")) SnapToGround();
+                if (PrimaryButton(L("⬇️ 选中物体对齐地面", "⬇️ Snap Selected to Ground"))) SnapToGround();
             }
 
-            Section("布局助手");
+            Section(L("布局助手", "Layout Helper"));
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                _duplicateOffset = EditorGUILayout.Vector3Field("阵列偏移量", _duplicateOffset);
-                if (GUILayout.Button("📋 偏移复制并移动")) DuplicateWithOffset();
-                if (GUILayout.Button("📁 快速打组 (Parent)")) QuickGroup();
+                _duplicateOffset = EditorGUILayout.Vector3Field(L("阵列偏移量", "Duplicate Offset"), _duplicateOffset);
+                if (GUILayout.Button(L("📋 偏移复制并移动", "📋 Duplicate with Offset"))) DuplicateWithOffset();
+                if (GUILayout.Button(L("📁 快速打组 (Parent)", "📁 Quick Group (Parent)"))) QuickGroup();
             }
 
-            Section("随机变换");
+            Section(L("随机变换", "Random Transform"));
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                _randYRotation = EditorGUILayout.Toggle("随机 Y 轴旋转", _randYRotation);
+                _randYRotation = EditorGUILayout.Toggle(L("随机 Y 轴旋转", "Random Y Rotation"), _randYRotation);
                 using (new GUILayout.HorizontalScope())
                 {
-                    _minScale = EditorGUILayout.FloatField("Min Scale", _minScale);
-                    _maxScale = EditorGUILayout.FloatField("Max Scale", _maxScale);
+                    _minScale = EditorGUILayout.FloatField(L("最小缩放", "Min Scale"), _minScale);
+                    _maxScale = EditorGUILayout.FloatField(L("最大缩放", "Max Scale"), _maxScale);
                 }
 
-                if (GUILayout.Button("🎲 应用随机效果")) ApplyRandomization();
+                if (GUILayout.Button(L("🎲 应用随机效果", "🎲 Apply Randomization"))) ApplyRandomization();
             }
 
-            Section("对齐与分布");
+            Section(L("对齐与分布", "Align & Distribute"));
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                _alignAxis = EditorGUILayout.Popup("轴向", _alignAxis, new[] { "X 轴", "Y 轴", "Z 轴" });
-                _alignMode = EditorGUILayout.Toggle("等距分布模式", _alignMode);
-                if (GUILayout.Button(_alignMode ? "📏 执行等距分布" : "📐 执行对齐")) AlignAndDistribute();
+                _alignAxis = EditorGUILayout.Popup(
+                    L("轴向", "Axis"),
+                    _alignAxis,
+                    new[] { L("X 轴", "X Axis"), L("Y 轴", "Y Axis"), L("Z 轴", "Z Axis") });
+                _alignMode = EditorGUILayout.Toggle(L("等距分布模式", "Even Distribution Mode"), _alignMode);
+                if (GUILayout.Button(_alignMode ? L("📏 执行等距分布", "📏 Distribute Evenly") : L("📐 执行对齐", "📐 Align Selected"))) AlignAndDistribute();
             }
         }
 
@@ -235,7 +242,9 @@ namespace StellarFramework.Editor.Modules
     public class SmartMaterialModule : ToolModule
     {
         public override string Icon => "d_Material Icon";
-        public override string Description => "PBR 材质一键生成，以及 UI/TMP 批量设置。";
+        public override string Description => L(
+            "PBR 材质一键生成，以及 UI/TMP 批量设置。",
+            "One-click PBR material generation and batch UI/TMP component setup.");
 
         // PBR
         private readonly string[] _albedoKeys = { "_albedo", "_basecolor", "_maintex", "diffuse" };
@@ -250,19 +259,22 @@ namespace StellarFramework.Editor.Modules
 
         public override void OnGUI()
         {
-            Section("PBR 智能材质生成");
-            EditorGUILayout.HelpBox("选中包含贴图的文件夹或多张贴图，根据命名规则自动生成材质。", MessageType.Info);
-            if (PrimaryButton("✨ 识别并生成材质")) CreateMaterialsFromSelection();
+            Section(L("PBR 智能材质生成", "Smart PBR Material Generator"));
+            EditorGUILayout.HelpBox(
+                L("选中包含贴图的文件夹或多张贴图，根据命名规则自动生成材质。",
+                  "Select a folder of textures or multiple textures to generate materials automatically from naming conventions."),
+                MessageType.Info);
+            if (PrimaryButton(L("✨ 识别并生成材质", "✨ Detect & Generate Materials"))) CreateMaterialsFromSelection();
 
 #if STELLARFRAMEWORK_UGUI
-            Section("UI Image 材质批量设置");
-            _targetImageMat = (Material)EditorGUILayout.ObjectField("目标材质", _targetImageMat, typeof(Material), false);
-            if (GUILayout.Button("应用到选中物体 (含子物体)")) ApplyImageMaterial();
+            Section(L("UI Image 材质批量设置", "Batch UI Image Material"));
+            _targetImageMat = (Material)EditorGUILayout.ObjectField(L("目标材质", "Target Material"), _targetImageMat, typeof(Material), false);
+            if (GUILayout.Button(L("应用到选中物体 (含子物体)", "Apply to Selected (Include Children)"))) ApplyImageMaterial();
 #endif
 
-            Section("TMP 字体批量设置");
-            _targetFont = EditorGUILayout.ObjectField("目标字体 (SDF)", _targetFont, typeof(Object), false); // 弱引用避免依赖
-            if (GUILayout.Button("应用到选中物体 (含子物体)")) ApplyTMPFont();
+            Section(L("TMP 字体批量设置", "Batch TMP Font"));
+            _targetFont = EditorGUILayout.ObjectField(L("目标字体 (SDF)", "Target Font (SDF)"), _targetFont, typeof(Object), false); // 弱引用避免依赖
+            if (GUILayout.Button(L("应用到选中物体 (含子物体)", "Apply to Selected (Include Children)"))) ApplyTMPFont();
         }
 
         private void CreateMaterialsFromSelection()
@@ -359,7 +371,9 @@ namespace StellarFramework.Editor.Modules
     public class SceneOptimizationModule : ToolModule
     {
         public override string Icon => "d_SceneViewTools";
-        public override string Description => "Missing Script 清理、重复物体查找、批量静态设置、Prefab 替换。";
+        public override string Description => L(
+            "Missing Script 清理、重复物体查找、批量静态设置、Prefab 替换。",
+            "Clean up Missing Scripts, find duplicate objects, batch set static flags, and replace with Prefabs.");
 
         private GameObject _replacementPrefab;
         private bool _batchContributeGI = true;
@@ -369,18 +383,18 @@ namespace StellarFramework.Editor.Modules
 
         public override void OnGUI()
         {
-            Section("Missing Script 清理");
-            if (DangerButton("⚠️ 清理当前场景 Missing Scripts")) FindAndCleanMissingScripts();
+            Section(L("Missing Script 清理", "Missing Script Cleanup"));
+            if (DangerButton(L("⚠️ 清理当前场景 Missing Scripts", "⚠️ Clean Missing Scripts in Active Scene"))) FindAndCleanMissingScripts();
 
-            Section("重复物体查找");
-            if (GUILayout.Button("🔍 扫描重复物体 (位置/旋转/Mesh)")) FindDuplicateObjects();
+            Section(L("重复物体查找", "Duplicate Object Finder"));
+            if (GUILayout.Button(L("🔍 扫描重复物体 (位置/旋转/Mesh)", "🔍 Scan Duplicate Objects (Pos/Mesh)"))) FindDuplicateObjects();
 
-            Section("资产替换");
+            Section(L("资产替换", "Prefab Replacement"));
             _replacementPrefab =
-                (GameObject)EditorGUILayout.ObjectField("替换为", _replacementPrefab, typeof(GameObject), false);
-            if (GUILayout.Button("🔄 替换选中物体")) ReplaceWithPrefab();
+                (GameObject)EditorGUILayout.ObjectField(L("替换为", "Replace With"), _replacementPrefab, typeof(GameObject), false);
+            if (GUILayout.Button(L("🔄 替换选中物体", "🔄 Replace Selected Objects"))) ReplaceWithPrefab();
 
-            Section("批量静态设置");
+            Section(L("批量静态设置", "Batch Static Flags"));
             using (new GUILayout.HorizontalScope())
             {
                 _batchContributeGI = EditorGUILayout.ToggleLeft("GI", _batchContributeGI, GUILayout.Width(40));
@@ -390,7 +404,7 @@ namespace StellarFramework.Editor.Modules
                     EditorGUILayout.ToggleLeft("Reflect", _batchReflectionProbe, GUILayout.Width(60));
             }
 
-            if (GUILayout.Button("⚙️ 应用静态标志")) ApplyStaticFlags();
+            if (GUILayout.Button(L("⚙️ 应用静态标志", "⚙️ Apply Static Flags"))) ApplyStaticFlags();
         }
 
         private void FindAndCleanMissingScripts()
@@ -475,30 +489,37 @@ namespace StellarFramework.Editor.Modules
     public class BakeToolsModule : ToolModule
     {
         public override string Icon => "d_Lighting";
-        public override string Description => "快速切换烘焙质量预设。";
+        public override string Description => L("快速切换烘焙质量预设。", "Quickly switch lighting bake quality presets.");
 
         private bool _isPreview = true;
         private int _presetIndex = 0;
-        private string[] _presets = { "极速预览", "中等质量", "生产级", "影视级" };
+
+        private static string[] GetPresets() => new[]
+        {
+            L("极速预览", "Fast Preview"),
+            L("中等质量", "Medium Quality"),
+            L("生产级", "Production"),
+            L("影视级", "Cinematic")
+        };
 
         public override void OnGUI()
         {
             using (new GUILayout.HorizontalScope())
             {
                 GUI.color = _isPreview ? new Color(0.4f, 1f, 0.4f) : new Color(1f, 0.4f, 0.4f);
-                if (GUILayout.Button(_isPreview ? "当前：预览模式" : "当前：生产模式", GUILayout.Height(30)))
+                if (GUILayout.Button(_isPreview ? L("当前：预览模式", "Mode: Preview") : L("当前：生产模式", "Mode: Production"), GUILayout.Height(30)))
                     _isPreview = !_isPreview;
                 GUI.color = Color.white;
             }
 
-            _presetIndex = EditorGUILayout.Popup("质量预设", _presetIndex, _presets);
+            _presetIndex = EditorGUILayout.Popup(L("质量预设", "Quality Preset"), _presetIndex, GetPresets());
 
-            if (PrimaryButton("应用设置到 Lighting Settings"))
+            if (PrimaryButton(L("应用设置到 Lighting Settings", "Apply to Lighting Settings")))
             {
                 ApplyLightingSettings();
             }
 
-            if (GUILayout.Button("🔥 开始烘焙"))
+            if (GUILayout.Button(L("🔥 开始烘焙", "🔥 Start Baking")))
             {
                 if (Lightmapping.isRunning) Lightmapping.ForceStop();
                 else Lightmapping.BakeAsync();
@@ -507,7 +528,8 @@ namespace StellarFramework.Editor.Modules
 
         private void ApplyLightingSettings()
         {
-            Debug.Log($"应用预设: {_presets[_presetIndex]} (模式: {(_isPreview ? "Preview" : "Production")})");
+            string[] presets = GetPresets();
+            Debug.Log($"应用预设: {presets[_presetIndex]} (模式: {(_isPreview ? "Preview" : "Production")})");
         }
     }
 
@@ -515,16 +537,18 @@ namespace StellarFramework.Editor.Modules
     public class QuickCreateModule : ToolModule
     {
         public override string Icon => "d_CreateAddNew";
-        public override string Description => "快速创建常用物体到当前视图中心或选中物体位置。";
+        public override string Description => L(
+            "快速创建常用物体到当前视图中心或选中物体位置。",
+            "Quickly create common objects at the selected object or Scene view pivot.");
 
         public override void OnGUI()
         {
-            Section("基础几何体");
+            Section(L("基础几何体", "Primitives"));
             Row(() => CreatePrim(PrimitiveType.Cube), "Cube", "PreMatCube");
             Row(() => CreatePrim(PrimitiveType.Sphere), "Sphere", "PreMatSphere");
             Row(() => CreatePrim(PrimitiveType.Plane), "Plane", "PreMatCylinder");
 
-            Section("灯光与探针");
+            Section(L("灯光与探针", "Lights & Probes"));
             Row(() => CreateObj("Directional Light", typeof(Light)), "Dir Light", "DirectionalLight Icon");
             Row(() => CreateObj("Point Light", typeof(Light)), "Point Light", "Light Icon");
             Row(() => CreateObj("Reflection Probe", typeof(ReflectionProbe)), "Refl Probe", "ReflectionProbe Icon");
@@ -565,7 +589,9 @@ namespace StellarFramework.Editor.Modules
         private readonly CombinedMeshColliderWindow _panel = new CombinedMeshColliderWindow();
 
         public override string Icon => "d_ScriptableObject Icon";
-        public override string Description => "在 ToolsHub 内使用 Mesh 合并碰撞体生成工具。";
+        public override string Description => L(
+            "在 ToolsHub 内使用 Mesh 合并碰撞体生成工具。",
+            "Use the Combined Mesh Collider generator inside ToolsHub.");
 
         public override void OnGUI()
         {
@@ -587,7 +613,9 @@ namespace StellarFramework.Editor.Modules
         private readonly DictionarySerializerWindow _panel = new DictionarySerializerWindow();
 
         public override string Icon => "d_ScriptableObject Icon";
-        public override string Description => "在 ToolsHub 内增强编辑 Dictionary / List / Array。";
+        public override string Description => L(
+            "在 ToolsHub 内增强编辑 Dictionary / List / Array。",
+            "Enhanced Dictionary / List / Array editor inside ToolsHub.");
 
         public override void OnGUI()
         {
@@ -607,7 +635,9 @@ namespace StellarFramework.Editor.Modules
         private readonly ListSerializerWindow _panel = new ListSerializerWindow();
 
         public override string Icon => "d_ScriptableObject Icon";
-        public override string Description => "在 ToolsHub 内分页浏览并编辑 List / Array。";
+        public override string Description => L(
+            "在 ToolsHub 内分页浏览并编辑 List / Array。",
+            "Paginated List / Array browser and editor inside ToolsHub.");
 
         public override void OnGUI()
         {
@@ -627,7 +657,9 @@ namespace StellarFramework.Editor.Modules
         private readonly FolderContentCopyTool _panel = new FolderContentCopyTool();
 
         public override string Icon => "d_Folder Icon";
-        public override string Description => "在 ToolsHub 内批量整理并复制脚本上下文。";
+        public override string Description => L(
+            "在 ToolsHub 内批量整理并复制脚本上下文。",
+            "Batch collect and copy script contents as context inside ToolsHub.");
 
         public override void OnGUI()
         {
@@ -648,7 +680,9 @@ namespace StellarFramework.Editor.Modules
     public class InitProjectFoldersModule : ToolModule
     {
         public override string Icon => "d_Folder Icon";
-        public override string Description => "在 Assets/_Project 下创建项目初始化目录结构。";
+        public override string Description => L(
+            "在 Assets/_Project 下创建项目初始化目录结构。",
+            "Create the standard initial project folder structure under Assets/_Project.");
 
         private const string ProjectRoot = "Assets/_Project";
 
@@ -670,10 +704,12 @@ namespace StellarFramework.Editor.Modules
         public override void OnGUI()
         {
             EditorGUILayout.HelpBox(
-                $"在 {ProjectRoot} 下创建项目初始化目录结构，并生成业务入口模板（GameApp / GameEntry）。\n已存在的目录或脚本会跳过，不会覆盖任何内容。",
+                L("在 {0} 下创建项目初始化目录结构，并生成业务入口模板（GameApp / GameEntry）。\n已存在的目录或脚本会跳过，不会覆盖任何内容。",
+                  "Create the initial project folder structure under {0} and generate starter entry templates (GameApp / GameEntry).\nExisting folders or scripts are skipped and never overwritten.",
+                  ProjectRoot),
                 MessageType.Info);
 
-            if (PrimaryButton("创建初始化目录"))
+            if (PrimaryButton(L("创建初始化目录", "Create Initial Project Folders")))
             {
                 CreateFolders();
             }
@@ -706,7 +742,7 @@ namespace StellarFramework.Editor.Modules
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log($"[创建初始化目录] 完成，新增 {created} 个目录，位置：{ProjectRoot}");
-            Window.ShowNotification(new GUIContent($"已创建 {created} 个目录 + 业务入口模板"));
+            Window.ShowNotification(new GUIContent(L("已创建 {0} 个目录 + 业务入口模板", "Created {0} folders + starter entry templates", created)));
         }
 
         private static void WriteTemplateFileIfMissing(string assetPath, string content)

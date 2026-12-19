@@ -25,14 +25,15 @@ namespace StellarFramework.Editor.Modules
 
         public override string Icon => "d_TextMesh Icon";
         public override string Description =>
-            "TextMeshPro 可选本地化扫描与稳定 BindingId 绑定；不让 Localization Core/UGUI 强依赖 TMP。";
+            L("TextMeshPro 可选本地化扫描与稳定 BindingId 绑定；不让 Localization Core/UGUI 强依赖 TMP。",
+                "Optional TextMeshPro localization scanning and stable BindingId binding without coupling Localization Core/UGUI to TMP.");
 
         public override void OnGUI()
         {
             DrawTmpEnvironmentStatus();
-            Section("TMP Scan & Bind");
+            Section(L("TMP 扫描与绑定 (TMP Scan & Bind)", "TMP Scan & Bind"));
             _workspace = (LocalizationWorkspaceAsset)EditorGUILayout.ObjectField(
-                "Workspace",
+                L("工作区", "Workspace"),
                 _workspace,
                 typeof(LocalizationWorkspaceAsset),
                 false);
@@ -46,29 +47,29 @@ namespace StellarFramework.Editor.Modules
             }
 
             _prefab = (GameObject)EditorGUILayout.ObjectField(
-                "UI Prefab",
+                L("UI 预制体", "UI Prefab"),
                 _prefab,
                 typeof(GameObject),
                 false);
             _sourceTable = (LocalizationTableAsset)EditorGUILayout.ObjectField(
-                "源语言表",
+                L("源语言表", "Source Table"),
                 _sourceTable,
                 typeof(LocalizationTableAsset),
                 false);
-            _sourceLocale = EditorGUILayout.TextField("源语言", _sourceLocale);
+            _sourceLocale = EditorGUILayout.TextField(L("源语言", "Source Locale"), _sourceLocale);
 
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUI.DisabledScope(_prefab == null))
                 {
-                    if (PrimaryButton("扫描 TMP Prefab", GUILayout.Height(30)))
+                    if (PrimaryButton(L("扫描 TMP Prefab", "Scan TMP Prefab"), GUILayout.Height(30)))
                     {
                         Scan();
                     }
                 }
                 using (new EditorGUI.DisabledScope(_scanResult == null || _sourceTable == null))
                 {
-                    if (GUILayout.Button("应用选中项", GUILayout.Height(30)))
+                    if (GUILayout.Button(L("应用选中项", "Apply Selected"), GUILayout.Height(30)))
                     {
                         Apply();
                     }
@@ -81,7 +82,10 @@ namespace StellarFramework.Editor.Modules
             }
 
             EditorGUILayout.LabelField(
-                $"TMP 扫描：{_scanResult.Candidates.Count} 项 | Variant={_scanResult.IsVariant}",
+                L("TMP 扫描：{0} 项 | Variant={1}",
+                    "TMP Scan: {0} items | Variant={1}",
+                    _scanResult.Candidates.Count,
+                    _scanResult.IsVariant),
                 EditorStyles.miniBoldLabel);
             _scroll = EditorGUILayout.BeginScrollView(
                 _scroll,
@@ -96,19 +100,20 @@ namespace StellarFramework.Editor.Modules
 
         private void DrawTmpEnvironmentStatus()
         {
-            Section("TMP Environment");
+            Section(L("TMP 环境状态", "TMP Environment"));
             TMP_Settings settings = TMP_Settings.instance;
             if (settings != null)
             {
                 EditorGUILayout.HelpBox(
-                    "TextMeshPro package 与 TMP Settings 已就绪。StellarFramework 只分发 Adapter/Scanner，不复制 Unity 官方 TMP Essential Resources。",
+                    L("TextMeshPro package 与 TMP Settings 已就绪。StellarFramework 只分发 Adapter/Scanner，不复制 Unity 官方 TMP Essential Resources。",
+                        "TextMeshPro package and TMP Settings are ready. StellarFramework distributes only the Adapter/Scanner and does not bundle Unity's official TMP Essential Resources."),
                     MessageType.Info);
                 return;
             }
 
             EditorGUILayout.HelpBox(
-                "已安装 com.unity.textmeshpro，但当前项目没有可用的 TMP Settings。请使用 Unity 官方入口 " +
-                "Window -> TextMeshPro -> Import TMP Essential Resources 完成项目级初始化；这些第三方资源不会被 StellarFramework 导出包复制。",
+                L("已安装 com.unity.textmeshpro，但当前项目没有可用的 TMP Settings。请使用 Unity 官方入口 Window -> TextMeshPro -> Import TMP Essential Resources 完成项目级初始化；这些第三方资源不会被 StellarFramework 导出包复制。",
+                    "com.unity.textmeshpro is installed, but no TMP Settings asset is available in this project. Use Window -> TextMeshPro -> Import TMP Essential Resources to initialize the project; third-party resources are not bundled by StellarFramework."),
                 MessageType.Warning);
         }
 
@@ -147,7 +152,7 @@ namespace StellarFramework.Editor.Modules
                     out string error))
             {
                 _scanResult = null;
-                EditorUtility.DisplayDialog("TMP Localization Scan", error, "确定");
+                EditorUtility.DisplayDialog(L("TMP 本地化扫描", "TMP Localization Scan"), error, L("确定", "OK"));
             }
         }
 
@@ -160,15 +165,15 @@ namespace StellarFramework.Editor.Modules
                     registry,
                     out string error))
             {
-                EditorUtility.DisplayDialog("TMP Localization Apply", error, "确定");
+                EditorUtility.DisplayDialog(L("TMP 本地化应用", "TMP Localization Apply"), error, L("确定", "OK"));
                 return;
             }
 
             int applied = _scanResult.Candidates.Count(candidate => candidate.Selected);
             EditorUtility.DisplayDialog(
-                "TMP Localization Apply",
-                $"已应用 {applied} 个 TMP 本地化绑定。",
-                "确定");
+                L("TMP 本地化应用", "TMP Localization Apply"),
+                L("已应用 {0} 个 TMP 本地化绑定。", "Applied {0} TMP localization bindings.", applied),
+                L("确定", "OK"));
             Scan();
         }
     }

@@ -26,12 +26,14 @@ namespace StellarFramework.Editor.ResourcePublisher
         private string _cdnBase = string.Empty;
         private string _cdnFallback = string.Empty;
         private bool _busy;
-        private string _status = "请选择已构建的 YooAsset Package 版本目录。";
+        private string _status = string.Empty;
         private ResourcePublishPlan _plan;
         private string _planSignature = string.Empty;
         private Vector2 _scroll;
 
-        public override string Description => "配置 CDN、检查版本与文件，向本地目录或 S3 兼容存储发布 YooAsset 资源。无需 HybridCLR。";
+        public override string Description => L(
+            "配置 CDN、检查版本与文件，向本地目录或 S3 兼容存储发布 YooAsset 资源。无需 HybridCLR。",
+            "Configure CDN, verify versions and files, and publish YooAsset bundles to a local folder or S3-compatible storage. No HybridCLR required.");
         public override string Icon => "d_CloudConnect";
         private string Prefix => PrefsPrefix + Application.dataPath + ".";
 
@@ -81,19 +83,21 @@ namespace StellarFramework.Editor.ResourcePublisher
         public override void OnGUI()
         {
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
-            EditorGUILayout.HelpBox("独立于代码热更。上传只支持本地目录和 S3 兼容存储；普通 HTTP(S) CDN URL 用于只读校验。不会修改 StreamingAssets 或当前 Unity 平台。", MessageType.Info);
+            EditorGUILayout.HelpBox(L(
+                "独立于代码热更。上传只支持本地目录和 S3 兼容存储；普通 HTTP(S) CDN URL 用于只读校验。不会修改 StreamingAssets 或当前 Unity 平台。",
+                "Independent of code hot-update. Upload supports local folders and S3-compatible storage only; standard HTTP(S) CDN URLs are used for read-only verification. Does not modify StreamingAssets or the active Unity platform."), MessageType.Info);
             EditorGUI.BeginDisabledGroup(_busy);
-            Section("资源包与目录");
-            string root = EditorGUILayout.TextField("发布根目录名", _resourceRoot);
-            int platform = EditorGUILayout.Popup("目标平台", _platformIndex, PlatformNames);
+            Section(L("资源包与目录", "Package & Directory"));
+            string root = EditorGUILayout.TextField(L("发布根目录名", "Publish Root Name"), _resourceRoot);
+            int platform = EditorGUILayout.Popup(L("目标平台", "Target Platform"), _platformIndex, PlatformNames);
             using (new EditorGUILayout.HorizontalScope())
             {
-                _packageDirectory = EditorGUILayout.TextField("构建产物目录", _packageDirectory);
-                if (GUILayout.Button("选择", GUILayout.Width(65))) ChoosePackage();
+                _packageDirectory = EditorGUILayout.TextField(L("构建产物目录", "Build Output Directory"), _packageDirectory);
+                if (GUILayout.Button(L("选择", "Browse"), GUILayout.Width(65))) ChoosePackage();
             }
-            _packageName = EditorGUILayout.TextField("Package 名称", _packageName);
-            _version = EditorGUILayout.TextField("待发布版本", _version);
-            ResourceEnvironmentKind environment = (ResourceEnvironmentKind)EditorGUILayout.EnumPopup("发布环境", _environment);
+            _packageName = EditorGUILayout.TextField(L("Package 名称", "Package Name"), _packageName);
+            _version = EditorGUILayout.TextField(L("待发布版本", "Version to Publish"), _version);
+            ResourceEnvironmentKind environment = (ResourceEnvironmentKind)EditorGUILayout.EnumPopup(L("发布环境", "Environment"), _environment);
             if (environment != _environment)
             {
                 SaveSettings();
@@ -106,21 +110,22 @@ namespace StellarFramework.Editor.ResourcePublisher
                 _platformIndex = platform;
                 ResetPlan();
             }
-            Section("CDN 读取地址");
-            _cdnBase = EditorGUILayout.TextField("主 CDN 基础 URL", _cdnBase);
-            _cdnFallback = EditorGUILayout.TextField("备用 CDN 基础 URL", _cdnFallback);
-            Section("发布目标");
+            Section(L("CDN 读取地址", "CDN Read Endpoints"));
+            _cdnBase = EditorGUILayout.TextField(L("主 CDN 基础 URL", "Primary CDN Base URL"), _cdnBase);
+            _cdnFallback = EditorGUILayout.TextField(L("备用 CDN 基础 URL", "Fallback CDN Base URL"), _cdnFallback);
+            Section(L("发布目标", "Publish Target"));
             bool s3 = _profile.PublishTarget == "S3Compatible";
-            int targetIndex = EditorGUILayout.Popup("上传方式", s3 ? 1 : 0, new[] { "本地/挂载文件夹", "S3 兼容存储" });
+            int targetIndex = EditorGUILayout.Popup(L("上传方式", "Upload Target"), s3 ? 1 : 0,
+                new[] { L("本地/挂载文件夹", "Local / Mounted Folder"), L("S3 兼容存储", "S3-Compatible Storage") });
             _profile.PublishTarget = targetIndex == 1 ? "S3Compatible" : "LocalFolder";
             if (targetIndex == 0)
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    _profile.LocalFolderRoot = EditorGUILayout.TextField("部署目标根目录", _profile.LocalFolderRoot);
-                    if (GUILayout.Button("选择", GUILayout.Width(65)))
+                    _profile.LocalFolderRoot = EditorGUILayout.TextField(L("部署目标根目录", "Deploy Root Directory"), _profile.LocalFolderRoot);
+                    if (GUILayout.Button(L("选择", "Browse"), GUILayout.Width(65)))
                     {
-                        string selected = EditorUtility.OpenFolderPanel("部署资源的文件夹", _profile.LocalFolderRoot, "");
+                        string selected = EditorUtility.OpenFolderPanel(L("部署资源的文件夹", "Select Resource Deployment Folder"), _profile.LocalFolderRoot, "");
                         if (!string.IsNullOrWhiteSpace(selected)) _profile.LocalFolderRoot = selected;
                     }
                 }
@@ -130,47 +135,59 @@ namespace StellarFramework.Editor.ResourcePublisher
                 _profile.S3ServiceEndpoint = EditorGUILayout.TextField("S3 Endpoint", _profile.S3ServiceEndpoint);
                 _profile.S3Bucket = EditorGUILayout.TextField("Bucket", _profile.S3Bucket);
                 _profile.S3Region = EditorGUILayout.TextField("Region", _profile.S3Region);
-                _profile.CredentialProfileName = EditorGUILayout.TextField("凭证 Profile", _profile.CredentialProfileName);
-                EditorGUILayout.HelpBox("Access Key/Secret Key 从 STELLAR_RESOURCE_<PROFILE> 系统环境变量读取，不写入配置文件。", MessageType.None);
+                _profile.CredentialProfileName = EditorGUILayout.TextField(L("凭证 Profile", "Credential Profile"), _profile.CredentialProfileName);
+                EditorGUILayout.HelpBox(L(
+                    "Access Key/Secret Key 从 STELLAR_RESOURCE_<PROFILE> 系统环境变量读取，不写入配置文件。",
+                    "Access Key / Secret Key are read from the STELLAR_RESOURCE_<PROFILE> environment variable and are never written to config files."), MessageType.None);
             }
-            _expectedVersion = EditorGUILayout.TextField("远端当前版本（首次留空）", _expectedVersion);
+            _expectedVersion = EditorGUILayout.TextField(L("远端当前版本（首次留空）", "Remote Current Version (Empty on First)"), _expectedVersion);
             string relative = "";
             try
             {
                 relative = ResourcePublisherService.CombineRemoteRoot(_resourceRoot, PlatformNames[_platformIndex], _packageName);
-                EditorGUILayout.LabelField("目标相对路径", relative);
+                EditorGUILayout.LabelField(L("目标相对路径", "Target Relative Path"), relative);
                 if (!string.IsNullOrWhiteSpace(_cdnBase))
                     EditorGUILayout.SelectableLabel(ResourcePublisherService.PackageHost(_cdnBase, relative), EditorStyles.textField, GUILayout.Height(20));
             }
             catch (Exception e) { EditorGUILayout.HelpBox(e.Message, MessageType.Warning); }
-            if (GUILayout.Button("保存配置")) { SaveSettings(); ResetPlan(); _status = "当前环境配置已保存到本机 EditorPrefs。"; }
-            Section("只读检查");
-            using (new EditorGUILayout.HorizontalScope())
+            if (GUILayout.Button(L("保存配置", "Save Settings")))
             {
-                if (GUILayout.Button("CDN 快速抽检")) RunRemote(false);
-                if (GUILayout.Button("CDN 全量 SHA-256 校验")) RunRemote(true);
+                SaveSettings();
+                ResetPlan();
+                _status = L("当前环境配置已保存到本机 EditorPrefs。", "Current environment settings saved to local EditorPrefs.");
             }
-            Section("上传与发布");
+            Section(L("只读检查", "Read-Only Verification"));
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("预览差异（不上传）")) RunPreview();
+                if (GUILayout.Button(L("CDN 快速抽检", "CDN Quick Check"))) RunRemote(false);
+                if (GUILayout.Button(L("CDN 全量 SHA-256 校验", "CDN Full SHA-256 Verify"))) RunRemote(true);
+            }
+            Section(L("上传与发布", "Upload & Publish"));
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button(L("预览差异（不上传）", "Preview Diff (No Upload)"))) RunPreview();
                 GUI.enabled = !_busy && _plan != null && _planSignature == Signature();
-                if (GUILayout.Button("上传并发布版本")) RunPublish();
+                if (GUILayout.Button(L("上传并发布版本", "Upload & Publish Version"))) RunPublish();
                 GUI.enabled = !_busy;
             }
             if (_plan != null)
-                EditorGUILayout.HelpBox("预览：待上传 " + _plan.UploadFiles.Count +
-                    " 个文件，复用 " + _plan.ReusedFiles.Count + " 个文件，待上传 " +
-                    (_plan.UploadBytes / (1024d * 1024d)).ToString("F2") + " MiB。", MessageType.Info);
+                EditorGUILayout.HelpBox(L(
+                    "预览：待上传 {0} 个文件，复用 {1} 个文件，待上传 {2:F2} MiB。",
+                    "Preview: {0} files to upload, {1} files reused, {2:F2} MiB to upload.",
+                    _plan.UploadFiles.Count, _plan.ReusedFiles.Count, _plan.UploadBytes / (1024d * 1024d)), MessageType.Info);
             EditorGUILayout.Space(6);
-            EditorGUILayout.HelpBox(_status, MessageType.None);
+            EditorGUILayout.HelpBox(
+                string.IsNullOrEmpty(_status)
+                    ? L("请选择已构建的 YooAsset Package 版本目录。", "Select a built YooAsset package version directory.")
+                    : _status,
+                MessageType.None);
             EditorGUI.EndDisabledGroup();
             EditorGUILayout.EndScrollView();
         }
 
         private void ChoosePackage()
         {
-            string directory = EditorUtility.OpenFolderPanel("选择构建完成的 Package 版本目录", _packageDirectory, "");
+            string directory = EditorUtility.OpenFolderPanel(L("选择构建完成的 Package 版本目录", "Select Built Package Version Directory"), _packageDirectory, "");
             if (string.IsNullOrWhiteSpace(directory)) return;
             _packageDirectory = directory;
             var versionDirectory = new DirectoryInfo(directory);
@@ -222,9 +239,9 @@ namespace StellarFramework.Editor.ResourcePublisher
                 List<ResourcePublishFile> files = Collect();
                 _plan = await ResourcePublisherService.PreviewAsync(files, Target(), CancellationToken.None);
                 _planSignature = Signature();
-                _status = "只读差异扫描成功。确认无误后才能上传。";
+                _status = L("只读差异扫描成功。确认无误后才能上传。", "Read-only diff scan succeeded. Review before uploading.");
             }
-            catch (Exception e) { ResetPlan(); _status = "预览失败：" + e.Message; Debug.LogException(e); }
+            catch (Exception e) { ResetPlan(); _status = L("预览失败：{0}", "Preview failed: {0}", e.Message); Debug.LogException(e); }
             finally { _busy = false; Window?.Repaint(); }
         }
 
@@ -236,26 +253,32 @@ namespace StellarFramework.Editor.ResourcePublisher
             {
                 List<ResourcePublishFile> files = Collect();
                 string relative = ResourcePublisherService.CombineRemoteRoot(_resourceRoot, PlatformNames[_platformIndex], _packageName);
-                if (string.IsNullOrWhiteSpace(_cdnBase)) throw new InvalidOperationException("请先填写主 CDN URL。");
+                if (string.IsNullOrWhiteSpace(_cdnBase)) throw new InvalidOperationException(L("请先填写主 CDN URL。", "Please enter the primary CDN URL first."));
                 foreach (string host in new[] { _cdnBase, _cdnFallback })
                 {
                     if (string.IsNullOrWhiteSpace(host)) continue;
                     string url = ResourcePublisherService.PackageHost(host, relative);
                     ResourceRemoteVerificationResult result = await ResourceRemoteVerifier.VerifyAsync(
                         url, _packageName, _version, files, strict, CancellationToken.None);
-                    _status = (strict ? "全量" : "快速抽检") + "通过：" + url + "，校验文件 " + result.CheckedFiles + " 个。";
+                    _status = strict
+                        ? L("全量通过：{0}，校验文件 {1} 个。", "Full verification passed: {0}, checked {1} files.", url, result.CheckedFiles)
+                        : L("快速抽检通过：{0}，校验文件 {1} 个。", "Quick check passed: {0}, checked {1} files.", url, result.CheckedFiles);
                 }
             }
-            catch (Exception e) { _status = "CDN 检查失败：" + e.Message; Debug.LogException(e); }
+            catch (Exception e) { _status = L("CDN 检查失败：{0}", "CDN verification failed: {0}", e.Message); Debug.LogException(e); }
             finally { _busy = false; Window?.Repaint(); }
         }
 
         private async void RunPublish()
         {
             if (_busy || _plan == null || _planSignature != Signature()) return;
-            if (!EditorUtility.DisplayDialog("资源发布确认",
-                "将发布 " + _packageName + "（" + PlatformNames[_platformIndex] + "），切换版本到 " +
-                _version + "。文件不可变，只有全部验证成功才切换版本指针。是否继续？", "确认发布", "取消")) return;
+            if (!EditorUtility.DisplayDialog(
+                L("资源发布确认", "Confirm Resource Publish"),
+                L("将发布 {0}（{1}），切换版本到 {2}。文件不可变，只有全部验证成功才切换版本指针。是否继续？",
+                  "Publish {0} ({1}) and switch active version to {2}? Files are immutable and the version pointer is updated only after all checks pass. Continue?",
+                  _packageName, PlatformNames[_platformIndex], _version),
+                L("确认发布", "Publish"),
+                L("取消", "Cancel"))) return;
             _busy = true;
             try
             {
@@ -265,9 +288,9 @@ namespace StellarFramework.Editor.ResourcePublisher
                 _expectedVersion = _version;
                 SaveSettings();
                 ResetPlan();
-                _status = "上传、全文件 SHA-256 验证和版本指针切换已完成。";
+                _status = L("上传、全文件 SHA-256 验证和版本指针切换已完成。", "Upload, full SHA-256 verification, and version pointer switch completed.");
             }
-            catch (Exception e) { _status = "发布失败（不代表版本已切换）：" + e.Message; Debug.LogException(e); }
+            catch (Exception e) { _status = L("发布失败（不代表版本已切换）：{0}", "Publish failed (version pointer was not switched): {0}", e.Message); Debug.LogException(e); }
             finally { _busy = false; Window?.Repaint(); }
         }
     }

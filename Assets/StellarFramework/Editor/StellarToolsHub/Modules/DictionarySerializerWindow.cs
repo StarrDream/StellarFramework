@@ -47,7 +47,7 @@ namespace StellarFramework.Editor
                 }
             };
 
-            ObjectField targetField = new ObjectField("目标组件")
+            ObjectField targetField = new ObjectField(ToolsHubLocalization.T("目标组件", "Target Component"))
             {
                 objectType = typeof(MonoBehaviour),
                 allowSceneObjects = true,
@@ -75,19 +75,23 @@ namespace StellarFramework.Editor
                 Debug.Log("[DictionarySerializer] 缓存已重置");
             })
             {
-                text = "刷新字段 / 重置缓存"
+                text = ToolsHubLocalization.T("刷新字段 / 重置缓存", "Refresh Fields / Reset Cache")
             };
             refreshButton.style.marginRight = 4;
             actionRow.Add(refreshButton);
 
             Button applyButton = new Button(ApplyChanges)
             {
-                text = "应用修改 (Save)"
+                text = ToolsHubLocalization.T("应用修改 (Save)", "Apply Changes (Save)")
             };
             actionRow.Add(applyButton);
             root.Add(actionRow);
 
-            root.Add(new HelpBox("复杂字段编辑保持原有行为，当前通过 ToolsHub 内部视图承载。", HelpBoxMessageType.Info));
+            root.Add(new HelpBox(
+                ToolsHubLocalization.T(
+                    "复杂字段编辑保持原有行为，当前通过 ToolsHub 内部视图承载。",
+                    "Complex field editing keeps its existing behavior and is hosted inside ToolsHub."),
+                HelpBoxMessageType.Info));
 
             IMGUIContainer content = CreateLegacyContainer();
             content.style.flexGrow = 1f;
@@ -110,12 +114,12 @@ namespace StellarFramework.Editor
         protected override void DrawIMGUI()
         {
             EditorGUILayout.Space(8);
-            EditorGUILayout.LabelField("Dictionary / List / Array 增强编辑器", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("Dictionary / List / Array 增强编辑器", "Dictionary / List / Array Enhanced Editor"), EditorStyles.boldLabel);
 
             using (new GUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 EditorGUI.BeginChangeCheck();
-                _targetMono = (MonoBehaviour)EditorGUILayout.ObjectField("目标组件", _targetMono, typeof(MonoBehaviour), true);
+                _targetMono = (MonoBehaviour)EditorGUILayout.ObjectField(ToolsHubLocalization.T("目标组件", "Target Component"), _targetMono, typeof(MonoBehaviour), true);
                 if (EditorGUI.EndChangeCheck())
                 {
                     ClearCache();
@@ -123,19 +127,19 @@ namespace StellarFramework.Editor
 
                 if (_targetMono == null)
                 {
-                    EditorGUILayout.HelpBox("请将带有 Dictionary 的 MonoBehaviour 拖入此处。", MessageType.Info);
+                    EditorGUILayout.HelpBox(ToolsHubLocalization.T("请将带有 Dictionary 的 MonoBehaviour 拖入此处。", "Drag a MonoBehaviour containing a Dictionary here."), MessageType.Info);
                     return;
                 }
 
                 using (new GUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button("刷新字段 / 重置缓存", GUILayout.Height(28)))
+                    if (GUILayout.Button(ToolsHubLocalization.T("刷新字段 / 重置缓存", "Refresh Fields / Reset Cache"), GUILayout.Height(28)))
                     {
                         ClearCache();
                         Debug.Log("[DictionarySerializer] 缓存已重置");
                     }
 
-                    if (GUILayout.Button("应用修改 (Save)", GUILayout.Height(28)))
+                    if (GUILayout.Button(ToolsHubLocalization.T("应用修改 (Save)", "Apply Changes (Save)"), GUILayout.Height(28)))
                     {
                         ApplyChanges();
                     }
@@ -284,12 +288,12 @@ namespace StellarFramework.Editor
         {
             if (value == null)
             {
-                EditorGUILayout.HelpBox("Dictionary is null", MessageType.Warning);
+                EditorGUILayout.HelpBox(ToolsHubLocalization.T("Dictionary 为空 (null)", "Dictionary is null"), MessageType.Warning);
                 return;
             }
 
             bool fold = GetFoldout(key);
-            bool newFold = EditorGUILayout.Foldout(fold, "展开内容", true);
+            bool newFold = EditorGUILayout.Foldout(fold, ToolsHubLocalization.T("展开内容", "Expand Contents"), true);
             SetFoldout(key, newFold);
             if (!newFold) return;
 
@@ -307,8 +311,8 @@ namespace StellarFramework.Editor
             var entries = (List<DictionaryEntry>)editObj;
 
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField($"Count: {entries.Count}", EditorStyles.miniLabel);
-            if (GUILayout.Button("+ Add", GUILayout.Width(60)))
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("数量: {0}", "Count: {0}", entries.Count), EditorStyles.miniLabel);
+            if (GUILayout.Button(ToolsHubLocalization.T("+ 添加", "+ Add"), GUILayout.Width(60)))
             {
                 entries.Add(new DictionaryEntry { Key = GetDefault(cache.KeyType), Value = GetDefault(cache.ValType) });
             }
@@ -342,20 +346,20 @@ namespace StellarFramework.Editor
         {
             if (value == null)
             {
-                EditorGUILayout.HelpBox("List is null", MessageType.Warning);
+                EditorGUILayout.HelpBox(ToolsHubLocalization.T("List 为空 (null)", "List is null"), MessageType.Warning);
                 return;
             }
 
             bool fold = GetFoldout(key);
-            bool newFold = EditorGUILayout.Foldout(fold, "展开内容", true);
+            bool newFold = EditorGUILayout.Foldout(fold, ToolsHubLocalization.T("展开内容", "Expand Contents"), true);
             SetFoldout(key, newFold);
             if (!newFold) return;
 
             IList list = (IList)value;
 
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField($"Count: {list.Count}", EditorStyles.miniLabel);
-            if (GUILayout.Button("+ Add", GUILayout.Width(60)))
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("数量: {0}", "Count: {0}", list.Count), EditorStyles.miniLabel);
+            if (GUILayout.Button(ToolsHubLocalization.T("+ 添加", "+ Add"), GUILayout.Width(60)))
             {
                 list.Add(GetDefault(cache.ElemType));
             }
@@ -386,17 +390,17 @@ namespace StellarFramework.Editor
         {
             if (value == null)
             {
-                EditorGUILayout.HelpBox("Array is null", MessageType.Warning);
+                EditorGUILayout.HelpBox(ToolsHubLocalization.T("Array 为空 (null)", "Array is null"), MessageType.Warning);
                 return;
             }
 
             bool fold = GetFoldout(key);
-            bool newFold = EditorGUILayout.Foldout(fold, "展开内容", true);
+            bool newFold = EditorGUILayout.Foldout(fold, ToolsHubLocalization.T("展开内容", "Expand Contents"), true);
             SetFoldout(key, newFold);
             if (!newFold) return;
 
             Array arr = (Array)value;
-            EditorGUILayout.LabelField($"Length: {arr.Length} (Array 不支持动态增删，请使用 List)", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("长度: {0} (Array 不支持动态增删，请使用 List)", "Length: {0} (Array cannot resize dynamically; use List instead)", arr.Length), EditorStyles.miniLabel);
 
             for (int i = 0; i < arr.Length; i++)
             {

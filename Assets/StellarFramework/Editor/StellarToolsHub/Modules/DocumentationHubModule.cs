@@ -46,11 +46,14 @@ namespace StellarFramework.Editor.Modules
         }
 
         public override string Icon => "d_TextAsset Icon";
-        public override string Description => "统一管理与查阅框架内所有 Markdown 文档 (支持文本排版与代码块高亮)。";
+        public override string Description => L(
+            "统一管理与查阅框架内所有 Markdown 文档 (支持文本排版与代码块高亮)。",
+            "Browse and read all framework Markdown documentation in one place (with formatting and code blocks).");
 
         private readonly List<DocEntry> _docs = new List<DocEntry>();
         private readonly List<MarkdownBlock> _parsedBlocks = new List<MarkdownBlock>();
 
+        private ToolsHubLanguage _docsLanguage;
         private string _selectedDocPath = string.Empty;
         private string _docContent = string.Empty;
 
@@ -67,6 +70,11 @@ namespace StellarFramework.Editor.Modules
 
         public override VisualElement CreateView()
         {
+            if (_docs.Count == 0 || _docsLanguage != ToolsHubLocalization.Current)
+            {
+                RefreshDocs();
+            }
+
             TwoPaneSplitView splitView = new TwoPaneSplitView(0, 340, TwoPaneSplitViewOrientation.Horizontal)
             {
                 style =
@@ -100,7 +108,7 @@ namespace StellarFramework.Editor.Modules
                 RefreshDocContentView();
             })
             {
-                text = "刷新文档列表"
+                text = L("刷新文档列表", "Refresh Document List")
             };
             refreshButton.style.height = 28;
             leftPane.Add(refreshButton);
@@ -155,7 +163,7 @@ namespace StellarFramework.Editor.Modules
                 }
             };
 
-            _selectedDocTitleLabel = new Label("请在左侧选择要查阅的文档")
+            _selectedDocTitleLabel = new Label(L("请在左侧选择要查阅的文档", "Select a document on the left to read"))
             {
                 style =
                 {
@@ -185,7 +193,7 @@ namespace StellarFramework.Editor.Modules
                 }
             })
             {
-                text = "在外部编辑器打开"
+                text = L("在外部编辑器打开", "Open Externally")
             };
             openExternalButton.style.height = 28;
             docHeader.Add(openExternalButton);
@@ -211,11 +219,12 @@ namespace StellarFramework.Editor.Modules
 
         public override void OnGUI()
         {
-            EditorGUILayout.HelpBox("文档中心已迁移到 UI Toolkit 视图入口。", MessageType.Info);
+            EditorGUILayout.HelpBox(L("文档中心已迁移到 UI Toolkit 视图入口。", "Documentation Center has migrated to the UI Toolkit view."), MessageType.Info);
         }
 
         private void RefreshDocs()
         {
+            _docsLanguage = ToolsHubLocalization.Current;
             _docs.Clear();
             string rootPath = StellarFrameworkPathUtility.GetFrameworkRootAbsolutePath();
             if (!Directory.Exists(rootPath))
@@ -294,7 +303,7 @@ namespace StellarFramework.Editor.Modules
         {
             if (_docCountLabel != null)
             {
-                _docCountLabel.text = $"文档列表 ({_docs.Count})";
+                _docCountLabel.text = L("文档列表 ({0})", "Documents ({0})", _docs.Count);
             }
 
             if (_docListView == null)
@@ -310,7 +319,7 @@ namespace StellarFramework.Editor.Modules
                 if (!string.Equals(currentCategory, doc.Category, StringComparison.Ordinal))
                 {
                     currentCategory = doc.Category;
-                    _docListView.Add(new Label(currentCategory)
+                    _docListView.Add(new Label(LocalizeCategory(currentCategory))
                     {
                         style =
                         {
@@ -367,9 +376,9 @@ namespace StellarFramework.Editor.Modules
 
             if (string.IsNullOrEmpty(_selectedDocPath) || !File.Exists(_selectedDocPath))
             {
-                if (_selectedDocTitleLabel != null) _selectedDocTitleLabel.text = "请在左侧选择要查阅的文档";
+                if (_selectedDocTitleLabel != null) _selectedDocTitleLabel.text = L("请在左侧选择要查阅的文档", "Select a document on the left to read");
                 if (_selectedDocPathLabel != null) _selectedDocPathLabel.text = string.Empty;
-                _docContentView.Add(new HelpBox("当前未选择文档。", HelpBoxMessageType.Info));
+                _docContentView.Add(new HelpBox(L("当前未选择文档。", "No document selected."), HelpBoxMessageType.Info));
                 return;
             }
 
@@ -629,10 +638,10 @@ namespace StellarFramework.Editor.Modules
                 string folderName = Path.GetFileName(Path.GetDirectoryName(path));
                 if (string.Equals(relativePath, "README.md", StringComparison.OrdinalIgnoreCase))
                 {
-                    return "StellarFramework / 框架总览";
+                    return L("StellarFramework / 框架总览", "StellarFramework / Overview");
                 }
 
-                return $"{folderName} / 目录索引";
+                return L("{0} / 目录索引", "{0} / Index", folderName);
             }
 
             return fileName;
@@ -690,6 +699,29 @@ namespace StellarFramework.Editor.Modules
             }
 
             return "其他专题文档";
+        }
+
+        private static string LocalizeCategory(string category)
+        {
+            switch (category)
+            {
+                case "快速开始和 README":
+                    return L("快速开始和 README", "Quick Start & README");
+                case "Kit 说明文档":
+                    return L("Kit 说明文档", "Kit Guides");
+                case "Kit 源码文档":
+                    return L("Kit 源码文档", "Kit Source Docs");
+                case "架构/Runtime 源码文档":
+                    return L("架构/Runtime 源码文档", "Architecture & Runtime Source Docs");
+                case "ToolsHub 文档":
+                    return L("ToolsHub 文档", "ToolsHub Docs");
+                case "Samples/Tests/Generated/Resources 文档":
+                    return L("Samples/Tests/Generated/Resources 文档", "Samples / Tests / Generated / Resources Docs");
+                case "其他专题文档":
+                    return L("其他专题文档", "Other Topic Docs");
+                default:
+                    return category;
+            }
         }
 
         private static int GetCategoryOrder(string category)
@@ -785,7 +817,7 @@ namespace StellarFramework.Editor.Modules
         private string ParseInline(string text)
         {
             text = text.Replace("<", "<\u200B");
-            text = Regex.Replace(text, @"\!\[(.*?)\]\((.*?)\)", "<color=#4ec9b0>[图片: $1]</color>");
+            text = Regex.Replace(text, @"\!\[(.*?)\]\((.*?)\)", L("<color=#4ec9b0>[图片: $1]</color>", "<color=#4ec9b0>[Image: $1]</color>"));
             text = Regex.Replace(text, @"\[(.*?)\]\((.*?)\)", "<color=#569cd6>$1</color>");
             text = Regex.Replace(text, @"\*\*(.*?)\*\*", "<b>$1</b>");
             text = Regex.Replace(text, @"\*(.*?)\*", "<i>$1</i>");

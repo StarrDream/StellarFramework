@@ -48,16 +48,20 @@ namespace StellarFramework.Editor
                 }
             };
 
-            root.Add(new HelpBox("选中 Hierarchy 中的物体，点击生成按钮即可创建全包围 MeshCollider。支持 Mesh、Skinned、Particle、Line、Trail，并跳过碰撞体不需要的法线计算。", HelpBoxMessageType.Info));
+            root.Add(new HelpBox(
+                ToolsHubLocalization.T(
+                    "选中 Hierarchy 中的物体，点击生成按钮即可创建全包围 MeshCollider。支持 Mesh、Skinned、Particle、Line、Trail，并跳过碰撞体不需要的法线计算。",
+                    "Select GameObjects in the Hierarchy and click Generate to create an enclosing MeshCollider. Supports Mesh, Skinned, Particle, Line, and Trail renderers while skipping unnecessary normal recalculation."),
+                HelpBoxMessageType.Info));
 
-            _colliderNameField = new TextField("碰撞体子物体名称")
+            _colliderNameField = new TextField(ToolsHubLocalization.T("碰撞体子物体名称", "Collider Child Name"))
             {
                 value = colliderName
             };
             _colliderNameField.RegisterValueChangedCallback(evt => colliderName = evt.newValue);
             root.Add(_colliderNameField);
 
-            _saveMeshToggle = new Toggle("保存 Mesh 到资产")
+            _saveMeshToggle = new Toggle(ToolsHubLocalization.T("保存 Mesh 到资产", "Save Mesh Asset"))
             {
                 value = saveMeshAsset
             };
@@ -78,7 +82,7 @@ namespace StellarFramework.Editor
                 }
             };
 
-            _savePathField = new TextField("保存路径")
+            _savePathField = new TextField(ToolsHubLocalization.T("保存路径", "Save Path"))
             {
                 value = savePath
             };
@@ -88,7 +92,7 @@ namespace StellarFramework.Editor
 
             Button browseButton = new Button(() =>
             {
-                string path = EditorUtility.OpenFolderPanel("选择保存文件夹", "Assets", "");
+                string path = EditorUtility.OpenFolderPanel(ToolsHubLocalization.T("选择保存文件夹", "Select Save Folder"), "Assets", "");
                 if (string.IsNullOrEmpty(path))
                 {
                     return;
@@ -109,7 +113,7 @@ namespace StellarFramework.Editor
             _savePathRow.SetEnabled(saveMeshAsset);
             root.Add(_savePathRow);
 
-            root.Add(new Label("包含的 Renderer 类型")
+            root.Add(new Label(ToolsHubLocalization.T("包含的 Renderer 类型", "Included Renderer Types"))
             {
                 style =
                 {
@@ -120,17 +124,17 @@ namespace StellarFramework.Editor
 
             root.Add(CreateToggle("Mesh Renderer", includeMeshRenderer, value => includeMeshRenderer = value));
             root.Add(CreateToggle("Skinned Mesh Renderer", includeSkinnedMeshRenderer, value => includeSkinnedMeshRenderer = value));
-            root.Add(CreateToggle("烘焙当前姿态 (Bake Pose)", bakePoseForSkinnedMesh, value => bakePoseForSkinnedMesh = value));
+            root.Add(CreateToggle(ToolsHubLocalization.T("烘焙当前姿态 (Bake Pose)", "Bake Current Pose (Bake Pose)"), bakePoseForSkinnedMesh, value => bakePoseForSkinnedMesh = value));
             root.Add(CreateToggle("Particle System", includeParticleSystemRenderer, value => includeParticleSystemRenderer = value));
             root.Add(CreateToggle("Line Renderer", includeLineRenderer, value => includeLineRenderer = value));
             root.Add(CreateToggle("Trail Renderer", includeTrailRenderer, value => includeTrailRenderer = value));
 
-            _selectionHelpBox = new HelpBox("请在 Hierarchy 中选择至少一个物体。", HelpBoxMessageType.Warning);
+            _selectionHelpBox = new HelpBox(ToolsHubLocalization.T("请在 Hierarchy 中选择至少一个物体。", "Select at least one GameObject in the Hierarchy."), HelpBoxMessageType.Warning);
             root.Add(_selectionHelpBox);
 
             _generateButton = new Button(ProcessSelectedObjects)
             {
-                text = "为选中物体生成"
+                text = ToolsHubLocalization.T("为选中物体生成", "Generate for Selection")
             };
             _generateButton.style.height = 32;
             _generateButton.style.marginTop = 8;
@@ -138,7 +142,7 @@ namespace StellarFramework.Editor
 
             _clearButton = new Button(ClearSelectedColliders)
             {
-                text = "清除选中物体的旧碰撞体"
+                text = ToolsHubLocalization.T("清除选中物体的旧碰撞体", "Clear Existing Colliders")
             };
             _clearButton.style.height = 28;
             root.Add(_clearButton);
@@ -162,24 +166,28 @@ namespace StellarFramework.Editor
         private void DrawHeader()
         {
             EditorGUILayout.Space(10);
-            EditorGUILayout.LabelField("Mesh 碰撞体生成工具", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox("选中 Hierarchy 中的物体，点击生成按钮即可创建全包围 MeshCollider。\n支持 Mesh、Skinned、Particle、Line、Trail，并跳过碰撞体不需要的法线计算。", MessageType.Info);
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("Mesh 碰撞体生成工具", "Combined Mesh Collider Tool"), EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox(
+                ToolsHubLocalization.T(
+                    "选中 Hierarchy 中的物体，点击生成按钮即可创建全包围 MeshCollider。\n支持 Mesh、Skinned、Particle、Line、Trail，并跳过碰撞体不需要的法线计算。",
+                    "Select GameObjects in the Hierarchy and click Generate to create an enclosing MeshCollider.\nSupports Mesh, Skinned, Particle, Line, and Trail renderers while skipping unnecessary normal recalculation."),
+                MessageType.Info);
             EditorGUILayout.Space(10);
         }
 
         private void DrawSettings()
         {
-            EditorGUILayout.LabelField("基础设置", EditorStyles.boldLabel);
-            colliderName = EditorGUILayout.TextField("碰撞体子物体名称", colliderName);
-            saveMeshAsset = EditorGUILayout.Toggle("保存 Mesh 到资产", saveMeshAsset);
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("基础设置", "Basic Settings"), EditorStyles.boldLabel);
+            colliderName = EditorGUILayout.TextField(ToolsHubLocalization.T("碰撞体子物体名称", "Collider Child Name"), colliderName);
+            saveMeshAsset = EditorGUILayout.Toggle(ToolsHubLocalization.T("保存 Mesh 到资产", "Save Mesh Asset"), saveMeshAsset);
 
             if (saveMeshAsset)
             {
                 EditorGUILayout.BeginHorizontal();
-                savePath = EditorGUILayout.TextField("保存路径", savePath);
+                savePath = EditorGUILayout.TextField(ToolsHubLocalization.T("保存路径", "Save Path"), savePath);
                 if (GUILayout.Button("...", GUILayout.Width(30)))
                 {
-                    string path = EditorUtility.OpenFolderPanel("选择保存文件夹", "Assets", "");
+                    string path = EditorUtility.OpenFolderPanel(ToolsHubLocalization.T("选择保存文件夹", "Select Save Folder"), "Assets", "");
                     if (!string.IsNullOrEmpty(path))
                     {
                         // 转换为相对路径
@@ -194,13 +202,13 @@ namespace StellarFramework.Editor
             }
 
             EditorGUILayout.Space(10);
-            EditorGUILayout.LabelField("包含的 Renderer 类型", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(ToolsHubLocalization.T("包含的 Renderer 类型", "Included Renderer Types"), EditorStyles.boldLabel);
             includeMeshRenderer = EditorGUILayout.Toggle("Mesh Renderer", includeMeshRenderer);
             includeSkinnedMeshRenderer = EditorGUILayout.Toggle("Skinned Mesh Renderer", includeSkinnedMeshRenderer);
             if (includeSkinnedMeshRenderer)
             {
                 EditorGUI.indentLevel++;
-                bakePoseForSkinnedMesh = EditorGUILayout.Toggle("烘焙当前姿态 (Bake Pose)", bakePoseForSkinnedMesh);
+                bakePoseForSkinnedMesh = EditorGUILayout.Toggle(ToolsHubLocalization.T("烘焙当前姿态 (Bake Pose)", "Bake Current Pose (Bake Pose)"), bakePoseForSkinnedMesh);
                 EditorGUI.indentLevel--;
             }
 
@@ -216,12 +224,12 @@ namespace StellarFramework.Editor
             var selectedCount = Selection.gameObjects.Length;
             GUI.enabled = selectedCount > 0;
 
-            if (GUILayout.Button($"为选中物体生成 ({selectedCount})", GUILayout.Height(40)))
+            if (GUILayout.Button(ToolsHubLocalization.T("为选中物体生成 ({0})", "Generate for Selection ({0})", selectedCount), GUILayout.Height(40)))
             {
                 ProcessSelectedObjects();
             }
 
-            if (GUILayout.Button("清除选中物体的旧碰撞体"))
+            if (GUILayout.Button(ToolsHubLocalization.T("清除选中物体的旧碰撞体", "Clear Existing Colliders")))
             {
                 ClearSelectedColliders();
             }
@@ -230,7 +238,7 @@ namespace StellarFramework.Editor
 
             if (selectedCount == 0)
             {
-                EditorGUILayout.HelpBox("请在 Hierarchy 中选择至少一个物体。", MessageType.Warning);
+                EditorGUILayout.HelpBox(ToolsHubLocalization.T("请在 Hierarchy 中选择至少一个物体。", "Select at least one GameObject in the Hierarchy."), MessageType.Warning);
             }
         }
 
@@ -258,8 +266,8 @@ namespace StellarFramework.Editor
                 {
                     GameObject root = selectedObjects[i];
                     EditorUtility.DisplayProgressBar(
-                        "正在生成碰撞体",
-                        $"正在处理: {root.name} ({i + 1}/{selectedObjects.Count})",
+                        ToolsHubLocalization.T("正在生成碰撞体", "Generating Colliders"),
+                        ToolsHubLocalization.T("正在处理: {0} ({1}/{2})", "Processing: {0} ({1}/{2})", root.name, i + 1, selectedObjects.Count),
                         (float)(i + 1) / selectedObjects.Count);
 
                     try
@@ -640,7 +648,7 @@ namespace StellarFramework.Editor
 
             if (_generateButton != null)
             {
-                _generateButton.text = $"为选中物体生成 ({selectedCount})";
+                _generateButton.text = ToolsHubLocalization.T("为选中物体生成 ({0})", "Generate for Selection ({0})", selectedCount);
                 _generateButton.SetEnabled(selectedCount > 0);
             }
 
