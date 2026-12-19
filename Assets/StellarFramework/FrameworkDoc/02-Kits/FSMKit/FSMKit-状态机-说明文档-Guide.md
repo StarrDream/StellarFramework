@@ -1,117 +1,227 @@
-# FSMKit / 状态机说明文档
+# FSMKit Guide / 状态机说明文档
 
-## 模块定位
+## 中文
 
-`FSMKit` 是一个轻量运行时状态机模块，适合处理：
+### 定位与依赖
 
-- 角色状态
-- UI 流程状态
-- 小型 AI 状态
-- 简单业务流程
+`FSMKit` 是零框架依赖的纯 C# 有限状态机模块（命名空间 `StellarFramework.FSM`，程序集 `StellarFramework.FSMKit`），适合角色行为、AI 状态、对局流程或工具模式切换。
 
-它的目标不是做复杂行为树或可视化流程图，而是给项目提供一个清晰、稳定、低耦合的状态切换骨架。
+- 状态实例注册后缓存复用，每次切换不重复 `new`。
+- 支持 `IPayloadState<TPayload>` 强类型带参切换，避免 `object` 装箱。
+- 不自动挂接 Unity PlayerLoop，由宿主按需转发 `OnUpdate()`、`OnFixedUpdate()`、`OnGUI()`。
 
-## 模块组成
+### 核心类型
 
-- `FSM<T>`
-  状态机容器
-- `FSMState<T>`
-  状态基类
-- `IPayloadState<TPayload>`
-  带参数进入状态接口
+- `FSM<T>`：状态机主体，`T` 为持有者类型。
+  - 属性：`Owner`、`CurrentState`、`PreviousState`、`CurrentStateName`（未进入状态时为 `"None"`）。
+  - 注册：`AddState(FSMState<T> state)`、`AddState<TState>() where TState : FSMState<T>, new()`。
+  - 切换：`ChangeState<TState>()`、`ChangeState<TState, TPayload>(TPayload payload)`、`RevertToPreviousState()`。
+  - 驱动与销毁：`OnUpdate()`、`OnFixedUpdate()`、`OnGUI()`、`Clear()`。
+- `FSMState<T>`：状态基类，提供受保护字段 `FSM`、`Owner`、`StateStartTime`，公共属性 `Duration`（`Time.time - StateStartTime`，受 `Time.timeScale` 影响），以及虚方法 `OnInit`、`OnEnter`、`OnUpdate`、`OnFixedUpdate`、`OnExit`、`OnGUI`。
+- `IPayloadState<TPayload>`：强类型载荷入口 `void OnEnter(TPayload payload)`。
 
-## 典型接入方式
-
-### 定义状态类型
+### 完整示例
 
 ```csharp
-public enum PlayerState
+using StellarFramework.FSM;
+using UnityEngine;
+
+public readonly struct ChasePayload
 {
-    Idle,
-    Move
+    public readonly Transform Target;
+    public ChasePayload(Transform target) => Target = target;
 }
-```
 
-### 定义状态类
-
-```csharp
-public sealed class IdleState : FSMState<PlayerState>
+public class EnemyController : MonoBehaviour
 {
-    public override void OnEnter()
+    private FSM<EnemyController> _fsm;
+
+    private void Awake()
     {
+        _fsm = new FSM<EnemyController>(this);
+        _fsm.AddState<PatrolState>();
+        _fsm.AddState<ChaseState>();
+        _fsm.ChangeState<PatrolState>();
+    }
+
+    private void Update() => _fsm?.OnUpdate();
+    private void FixedUpdate() => _fsm?.OnFixedUpdate();
+
+    public void Alert(Transform target)
+    {
+        _fsm.ChangeState<ChaseState, ChasePayload>(new ChasePayload(target));
+    }
+
+    public void ResumePrevious()
+    {
+        _fsm.RevertToPreviousState();
+    }
+
+    private void OnDestroy()
+    {
+        _fsm?.CurrentState?.OnExit(); // Clear() 不会自动调用 OnExit，按需先退出
+        _fsm?.Clear();
+        _fsm = null;
+    }
+}
+
+public sealed class PatrolState : FSMState<EnemyController>
+{
+    public override void OnEnter() => Debug.Log("Enter Patrol");
+
+    public override void OnUpdate()
+    {
+        if (Duration > 5f)
+        {
+            // 按业务逻辑触发切换
+        }
+    }
+
+    public override void OnExit() => Debug.Log("Exit Patrol");
+}
+
+public sealed class ChaseState : FSMState<EnemyController>, IPayloadState<ChasePayload>
+{
+    private Transform _target;
+
+    public void OnEnter(ChasePayload payload)
+    {
+        _target = payload.Target;
     }
 
     public override void OnUpdate()
     {
+        if (_target == null)
+        {
+            FSM.ChangeState<PatrolState>();
+        }
     }
 
     public override void OnExit()
     {
+        _target = null;
     }
 }
 ```
 
-### 创建和驱动状态机
+### 生命周期与注意事项
+
+- **切换顺序**：`oldState.OnExit()` → 更新 `PreviousState` / `CurrentState` → 记录 `StateStartTime` → `newState.OnEnter(...)`。
+- **禁止切换重入**：在 `OnEnter` 或 `OnExit` 内部再次调用 `ChangeState` / `RevertToPreviousState` 会被拦截并记录错误。若进入某状态后需立即跳转，请在首帧 `OnUpdate()` 中处理。
+- **切换到当前同类型状态**：会被静默忽略，不会重新触发 `OnExit` / `OnEnter`。
+- **`RevertToPreviousState()` 细节**：调用的是目标状态的无参 `OnEnter()`（而非 `IPayloadState<TPayload>.OnEnter`），且这是一次真实切换，原来的 `CurrentState` 会成为新的 `PreviousState`。
+- **`Clear()` 不可复用**：调用 `Clear()` 会清空状态缓存与 `Owner` 并永久标记为已清理，之后必须丢弃实例、不可再次 `AddState` 或 `OnUpdate`。同时 `Clear()` 不会自动触发当前状态的 `OnExit()`，如需清理当前状态副作用请先显式退出。
+
+---
+
+## English
+
+### Overview & Dependencies
+
+`FSMKit` is a zero-dependency, pure C# finite state machine (namespace `StellarFramework.FSM`, assembly `StellarFramework.FSMKit`) suited for character/AI states, match flows, and tool modes.
+
+- State instances are cached per concrete type and reused across transitions with no per-transition allocation.
+- Supports strongly-typed transition payloads via `IPayloadState<TPayload>` with zero boxing.
+- Does not hook Unity's PlayerLoop automatically; the owner forwards `OnUpdate()`, `OnFixedUpdate()`, and `OnGUI()`.
+
+### Core API
+
+- `FSM<T>`: finite state machine owned by `T`.
+  - Properties: `Owner`, `CurrentState`, `PreviousState`, `CurrentStateName` (`"None"` if unset).
+  - Registration: `AddState(FSMState<T> state)`, `AddState<TState>() where TState : FSMState<T>, new()`.
+  - Transitions: `ChangeState<TState>()`, `ChangeState<TState, TPayload>(TPayload payload)`, `RevertToPreviousState()`.
+  - Driving & teardown: `OnUpdate()`, `OnFixedUpdate()`, `OnGUI()`, `Clear()`.
+- `FSMState<T>`: abstract base state exposing protected `FSM`, `Owner`, `StateStartTime`, public `Duration` (`Time.time - StateStartTime`, scaled time), and virtual hooks `OnInit`, `OnEnter`, `OnUpdate`, `OnFixedUpdate`, `OnExit`, `OnGUI`.
+- `IPayloadState<TPayload>`: strongly-typed entry point `void OnEnter(TPayload payload)`.
+
+### Minimal Example
 
 ```csharp
-FSM<PlayerState> fsm = new FSM<PlayerState>(PlayerState.Idle);
-fsm.AddState(new IdleState());
-fsm.ChangeState<IdleState>();
-fsm.OnUpdate();
+using StellarFramework.FSM;
+using UnityEngine;
+
+public readonly struct ChasePayload
+{
+    public readonly Transform Target;
+    public ChasePayload(Transform target) => Target = target;
+}
+
+public class EnemyController : MonoBehaviour
+{
+    private FSM<EnemyController> _fsm;
+
+    private void Awake()
+    {
+        _fsm = new FSM<EnemyController>(this);
+        _fsm.AddState<PatrolState>();
+        _fsm.AddState<ChaseState>();
+        _fsm.ChangeState<PatrolState>();
+    }
+
+    private void Update() => _fsm?.OnUpdate();
+    private void FixedUpdate() => _fsm?.OnFixedUpdate();
+
+    public void Alert(Transform target)
+    {
+        _fsm.ChangeState<ChaseState, ChasePayload>(new ChasePayload(target));
+    }
+
+    public void ResumePrevious()
+    {
+        _fsm.RevertToPreviousState();
+    }
+
+    private void OnDestroy()
+    {
+        _fsm?.CurrentState?.OnExit(); // Clear() does not invoke OnExit automatically
+        _fsm?.Clear();
+        _fsm = null;
+    }
+}
+
+public sealed class PatrolState : FSMState<EnemyController>
+{
+    public override void OnEnter() => Debug.Log("Enter Patrol");
+
+    public override void OnUpdate()
+    {
+        if (Duration > 5f)
+        {
+            // Trigger state transition when ready
+        }
+    }
+
+    public override void OnExit() => Debug.Log("Exit Patrol");
+}
+
+public sealed class ChaseState : FSMState<EnemyController>, IPayloadState<ChasePayload>
+{
+    private Transform _target;
+
+    public void OnEnter(ChasePayload payload)
+    {
+        _target = payload.Target;
+    }
+
+    public override void OnUpdate()
+    {
+        if (_target == null)
+        {
+            FSM.ChangeState<PatrolState>();
+        }
+    }
+
+    public override void OnExit()
+    {
+        _target = null;
+    }
+}
 ```
 
-## 生命周期
+### Lifecycle & Pitfalls
 
-状态对象的主要回调包括：
-
-- `OnInit(...)`
-- `OnEnter()`
-- `OnUpdate()`
-- `OnFixedUpdate()`
-- `OnGUI()`
-- `OnExit()`
-
-如果状态需要参数进入，则实现：
-
-```csharp
-IPayloadState<TPayload>
-```
-
-然后通过带 payload 的状态切换方法进入。
-
-## 运行规则
-
-- 状态机本身不会自动驱动
-- 外部需要在合适的 `MonoBehaviour`、`Service` 或系统循环里转发：
-  - `OnUpdate()`
-  - `OnFixedUpdate()`
-  - `OnGUI()`
-- 状态切换前必须先注册状态
-- 清理后的状态机不可继续复用
-
-## 适用场景
-
-- 角色站立 / 移动 / 受击 / 死亡
-- 引导流程 / 菜单流程 / 弹窗流程
-- 小型 AI 行为状态
-- 简单战斗阶段切换
-
-## 不适用场景
-
-- 节点量非常大且需要可视化编辑的复杂流程
-- 依赖多分支并行和复杂回溯的行为系统
-
-## 常见问题
-
-- 切换无效
-  通常是目标状态没有注册。
-- 状态需要参数
-  实现 `IPayloadState<TPayload>`。
-- `Update` 没执行
-  外部需要主动转发调用。
-- 想在状态切换时访问更多上下文
-  把上下文作为 `Owner` 或 payload 传入，而不是在状态里全局乱取引用。
-
-## 相关文档
-
-- [FSMKit 源码文档](FSMKit-状态机-源码文档-Guide.md)
+- **Transition order**: `oldState.OnExit()` → update `PreviousState` / `CurrentState` → record `StateStartTime` → `newState.OnEnter(...)`.
+- **Re-entrancy blocked**: calling `ChangeState` or `RevertToPreviousState` inside `OnEnter` or `OnExit` logs an error and aborts. Defer chained transitions to `OnUpdate()`.
+- **Self-transition no-op**: switching to the already active state type is silently ignored.
+- **`RevertToPreviousState()` caveat**: invokes parameterless `OnEnter()` (not `IPayloadState<TPayload>.OnEnter`), and swaps `CurrentState` into `PreviousState`.
+- **`Clear()` is permanent**: `Clear()` wipes state cache and `Owner` and permanently disables the FSM instance; do not reuse it afterward. Call `CurrentState?.OnExit()` before `Clear()` if exit cleanup is required.

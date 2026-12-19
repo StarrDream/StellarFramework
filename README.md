@@ -149,7 +149,7 @@ public sealed class ShopPanel : StellarUIPanel
 ## 相关链接与社区
 
 - [更新日志 (CHANGELOG)](CHANGELOG.md) · [贡献指南 (CONTRIBUTING)](CONTRIBUTING.md) · [安全策略 (SECURITY)](SECURITY.md)
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev)：开发源码仓与完整测试套件（当前发布提交：[687eb002d537a9094334509a9e868d1f5086e178](https://github.com/StarrDream/StellarFramework.Dev/commit/687eb002d537a9094334509a9e868d1f5086e178)）
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev)：开发源码仓与完整测试套件（当前发布提交：[9204093ab28b3edd049e99930782ccf65635e399](https://github.com/StarrDream/StellarFramework.Dev/commit/9204093ab28b3edd049e99930782ccf65635e399)）
 - 致谢与参考：[QFramework](https://github.com/liangxiegame/QFramework)
 
 ## License

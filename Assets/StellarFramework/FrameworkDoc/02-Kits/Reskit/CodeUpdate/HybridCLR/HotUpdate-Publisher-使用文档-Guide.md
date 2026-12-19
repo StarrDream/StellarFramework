@@ -1,129 +1,137 @@
-# 热更发布器（HotUpdate Publisher） 使用文档
+# 热更发布器（HotUpdate Publisher）使用指南 / HotUpdate Publisher Guide
 
-热更发布器（HotUpdate Publisher） 是 Unity Editor 内的构建与发布编排工具。它根据 Git、程序集边界和 Unity 资产信息判断变更风险，复用现有 HybridCLR/YooAsset 构建与验证能力，再通过可替换的发布目标安全发布不可变文件和 PackageVersion 指针。
+## 中文
 
-Publisher 不负责客户端下载、缓存、资源生命周期或 DLL 加载。客户端继续使用：
+### 定位与运行边界
 
-```text
-ResKit.GetContentUpdateProvider(...).UpdateAsync(...)
-    ↓
-ResKit.YooAsset
-    ↓
-ResKit.GetCodeUpdateProvider<HotUpdateSettings, HybridCLRUpdateResult>(HybridCLRResCodeUpdateProvider.ProviderId)
-    ↓
-provider.RunAsync(settings, codeAssets, ...)
-```
-
-新工程的 `Development` 环境默认写入 `BuildArtifacts/HotUpdate/Local`，客户端地址指向本机磁盘 `file:///` 目录。Unity Editor 或同一台 Windows 电脑上的 Player 可以直接从该磁盘目录读取；Android 设备无法访问开发机的 Windows 文件路径，需要使用设备可达的 HTTP 服务。验证 HTTP Range 或断点续传时使用验证工程的 HTTP 测试服务；部署到其他设备或 Production 时，为相应环境配置可达的 HTTP(S) 地址，Production 必须使用 HTTPS。
-
-## 当前实现状态
-
-当前仓库已有变更分类、BaseRelease 仓库、HybridCLR/YooAsset Build Adapter、产物校验、Release Gate、LocalFolder/S3-Compatible 发布目标、远端 GET/Range 校验、Dry Run、Release History 与 Rollback 服务。ToolsHub 提供 Overview、Changes、Build、Server、History、Advanced 分区；Build、Dry Run、Build & Publish、Rollback 都直接调用对应流水线，操作状态与异常会显示在面板中。
-
-Build 会依次执行变更 Preflight / Classify、HybridCLR Compile、DLL/AOT/Manifest Export、YooAsset Build 和产物校验。Dry Run 会再运行所需 Release Gate 与远端只读校验。Build & Publish 只有在用户确认后，才上传不可变文件、核对远端并切换 PackageVersion。可选 HybridCLR 和 YooAsset Editor 程序集分别向 Publisher 注册 Adapter；未安装或未编译时，面板显示具体阻塞原因，不会让基础 ToolsHub 引用这些可选 SDK。
-
-主按钮会在目标平台 BaseRelease、匹配的 YooAsset 业务 Collector、SDK Adapter 或发布目标不完整时禁用，并说明缺失项。推荐 Collector 创建的是独立业务 Package，保留现有 Verification 配置；已存在的业务 Package 会保留原有 Group 和 Collector，并在需要时启用 Addressable。面板会逐项检查 Addressable、Manifest、HotUpdate DLL 和 AOT metadata 收集路径。
-
-## Base App 与 HotUpdate 边界
-
-Base App 包含启动和稳定运行所需的框架、平台 Adapter、原生 SDK Wrapper、网络/存储后端、Bootstrap、Updater、ResKit、YooAsset Adapter、可选 HybridCLR Provider 及底层 Flow Runtime。Base 程序集不得引用具体 HotUpdate 类型。
-
-HotUpdate 适合承载 Gameplay、Mission、Stage、业务 Flow、NPC 行为、UI 业务逻辑、活动和数值规则。HotUpdate 可以依赖 Base App 暴露的稳定 API；Base App 不得反向依赖 HotUpdate。
-
-如果变化需要修改 Player 构建契约、Native Plugin、Packages、ProjectSettings、基础程序集或内置启动资源，应按 Base App Release 处理，不得作为普通 Hot Patch 上传。
-
-## 推荐目录
+`热更发布器`（`HotUpdatePublisherHubModule`，ToolsHub 分组：`热更新`）是 Unity Editor 内的构建、门禁与发布编排工具。它仅运行于编辑器或 CI，不进入 Player；客户端运行时仍沿用：
 
 ```text
-Assets/_Project/
-├─ Base/          # Bootstrap、Platform、Infrastructure、Adapters
-├─ HotUpdate/     # HybridCLR HotUpdate 源码与 asmdef
-├─ Content/       # YooAsset 远端 Scene、Prefab、Config 与美术内容
-└─ BaseContent/   # Bootstrap/Fallback Scene、Update/Error UI、Fallback Font
+ResKit.GetContentUpdateProvider(...) -> YooAsset 内容更新
+  -> ResKit.CreateCustomScope(YooAssetResKitInstaller.LoaderKey, ...)
+  -> ResKit.GetCodeUpdateProvider<HotUpdateSettings, HybridCLRUpdateResult>(HybridCLRResCodeUpdateProvider.ProviderId)
 ```
 
-旧项目不要求一次性迁移目录。Publisher 结合 asmdef、资产类型、PluginImporter、Build Settings 和项目配置分类；归属不清楚的资产会升为 Yellow 或阻止发布，而不会仅因目录名熟悉就默认判 Green。
+可选的 HybridCLR 与 YooAsset Editor 构建适配器会在加载时自动向 `HotUpdatePublisherBuildAdapters` 注册；若未安装或未编译，面板会禁用发布操作并提示缺失项，基础 ToolsHub 不硬依赖这些 SDK。
 
-HotUpdate MonoBehaviour Prefab/Scene 必须由 YooAsset 远端包管理，并在 HotUpdate 程序集加载后才加载。Build Settings 推荐只保留 Bootstrap 和 Fallback 场景。
+### 面板结构与三个主动作
 
-## 程序集约定
+ToolsHub 面板包含六个分区：**概览（Overview）**、**变更检查（Changes）**、**构建与发布（Build & Publish）**、**发布目标（Target）**、**发布记录（History）**、**高级设置（Advanced）**。
 
-- HotUpdate C# 源码使用独立 HotUpdate asmdef。
-- HotUpdate asmdef 可以引用 Base App 稳定程序集。
-- 禁止 Base App asmdef 引用 HotUpdate asmdef。
-- 修改 asmdef、引用、平台约束或编译定义至少属于 Yellow，需要 Full Gate。
-- Base App 源码或程序集依赖变化属于 Red，需随 Base App 重新构建交付。
+构建与发布区仅提供三个主动作：
 
-## 变更分类
+1. **仅构建与检查（Build Only）**：执行 `Preflight -> ClassifyChanges -> CompileHotUpdate -> ExportHybridCLRAssets -> BuildYooAsset -> ValidateArtifacts`，不触碰远端目标。
+2. **模拟发布（不上传）（Dry Run）**：在构建与产物校验后继续执行 `RunReleaseGate -> PrepareUpload`，仅对远端做只读 `Exists / GetInfo` 查询并输出 `New / Reuse` 文件计划与字节数，绝不上传或切换版本指针（`NoRemoteMutation = true`）。若同一不可变路径长度或 SHA256 冲突，Dry Run 直接失败。
+3. **构建并发布（Build & Publish）**：经确认后完整执行流水线：`Preflight -> ClassifyChanges -> CompileHotUpdate -> ExportHybridCLRAssets -> BuildYooAsset -> ValidateArtifacts -> RunReleaseGate -> PrepareUpload -> UploadFiles -> VerifyRemote -> PublishVersion -> Finalize`，全部机器证据通过后写入 `Active` 发布记录。
 
-| 分类 | 典型内容 | 普通 Hot Patch |
-| --- | --- | --- |
-| GREEN | 已识别的 HotUpdate 源码、远端 Prefab、配置和一般 YooAsset 内容 | 运行 Fast Gate 后可以继续 |
-| YELLOW | Shader、asmdef/引用、未知资产归属或需目标平台验证的变化 | 必须运行 Full Gate |
-| RED | Base App、内置启动内容、ProjectSettings、UPM、原生插件或依赖方向违规 | 阻止普通 Hot Patch，转 Base App Release |
+### 首次配置
 
-任意 Red 都会阻止普通 Hot Patch。Git/Unity 元数据读取失败时 Preflight 必须报错，不能把错误吞掉后继续分类。
+1. **开发环境默认零配置**：`Development` 默认使用 `LocalFolder` 目标，本地根目录为 `BuildArtifacts/HotUpdate/Local`，`MainHostServer` 自动生成指向 `LocalFolderRoot + RemoteRoot` 的 `file:///` 地址。
+   - 适用于本机 Unity Editor 或同机 Windows Player 快速验证；`file:///` 不支持 HTTP Range 断点续传，Android 真机也无法读取开发机磁盘路径，真机/断点续传测试需改用可达 HTTP 服务。
+2. **创建客户端基包（BaseRelease）**：在目标平台与 IL2CPP 设置就绪后创建 BaseRelease。工具会调用 HybridCLR `Generate/All`，记录 Unity/HybridCLR/YooAsset 版本、Scripting Backend、AOT metadata 文件与 SHA256。后续 Hot Patch 必须绑定对应平台的 BaseRelease，禁止随手拷贝临时 `HybridCLRData`。
+3. **配置 AOT 元数据子集**：在 `Assets/Resources/HotUpdateSettings.asset` 的 `AotMetadataKeys` 中声明运行时需要的 metadata，Publisher 仅导出此列表并在所选 BaseRelease 中逐项校验。
+4. **准备 YooAsset 业务 Collector**：通过面板向导创建独立业务 Package（不要使用 `StellarHotUpdateVerification`），或在已有业务 Package 中启用 Addressable 并补齐 Manifest、HotUpdate DLL、AOT metadata 收集路径。
+5. **配置发布目标（Target）**：
+   - `LocalFolder`：通过文件夹选择器设置本机或挂载目录 `LocalFolderRoot`，与非秘密环境配置保存在项目级 `EditorPrefs`。
+   - `S3Compatible`：填写 `S3ServiceEndpoint`、`S3Bucket`、`S3Region` 与 `CredentialProfileName`。凭证通过 `EnvironmentVariableCredentialProvider` 从环境变量读取，**严禁写入 Assets、EditorPrefs 或 Git**。
+     - 命名规则：`STELLAR_HOTUPDATE_` + 大写 Profile 名（`-` 转为 `_`），例如 `ProductionCdn` 对应 `STELLAR_HOTUPDATE_PRODUCTIONCDN`。
+     - 环境变量值为 JSON：`{"accessKeyId":"...","secretAccessKey":"...","sessionToken":"optional"}`。
+   - `MainHostServer` 必须直接指向目标 YooAsset Package 目录，不要重复拼接 Package 名或 `RemoteRoot`。推荐远端路径布局：`/game/<environment>/<platform>/<base-app-version>/<package>/`。
 
-## 首次配置
+### 日常 Hot Patch 流程
 
-1. Development 默认使用本机磁盘目录 `BuildArtifacts/HotUpdate/Local`；新用户无需先购买或配置 CDN。ToolsHub 的 `Main Host Server` 会指向该目录加 `Remote Root` 得到的 `file:///` 地址。`Use Local Disk` 可在修改目录后重新生成这个地址。
-2. 在目标平台和 IL2CPP 设置匹配时创建 BaseRelease；ToolsHub 会调用 HybridCLR Generate/All，并保存 Unity/HybridCLR/YooAsset 版本、Scripting Backend、AOT metadata 文件及 SHA256。切换平台或设置后需等 Unity 完成导入，再执行创建。
-3. 在 `Assets/Resources/HotUpdateSettings.asset` 的 `AotMetadataKeys` 中选择运行时需要的 AOT metadata。Publisher 只导出这些项，并在所选 BaseRelease 中逐项校验；推荐 Collector 会按同一设置生成必需的收集路径。
-4. 在 ToolsHub 首次配置中创建独立 YooAsset 业务 Package，或在现有业务 Collector 中加入面板列出的全部 Publisher 产物收集路径。业务 Package 必须启用 Addressable，且运行时代码与 Collector 使用的地址规则一致；推荐 Collector 使用 `AddressByFileName`，通过 `HotUpdateBehavior` 等资源地址加载。不要使用 `StellarHotUpdateVerification` 作为生产 Collector。
-5. Staging 和 Production 在 ToolsHub 的 Server 区单独填写 MainHostServer、FallbackHostServer、RemoteRoot、PublishTarget 和 Credential Profile Name。使用 LocalFolder 时，为目标环境选择已挂载目录的 Local Folder Root；该路径与非秘密 profile 元数据一起存放在项目级 EditorPrefs。
-6. MainHostServer 必须直接指向 YooAsset Package 文件目录；不要重复追加 Package 名或 RemoteRoot。Development 的本机目录地址由 Local Folder Root + Remote Root 组成。
-7. LocalFolder 的根目录通过 Server 区的文件夹选择器配置；Profile 的 RemoteRoot 会追加到该根目录下。S3-Compatible 凭证由环境变量 Provider 读取，不写入 Assets、EditorPrefs 或 Git。`CredentialProfileName=ProductionCdn` 对应变量 `STELLAR_HOTUPDATE_PRODUCTIONCDN`；变量内容是 JSON，必须含 `accessKeyId`、`secretAccessKey`，`sessionToken` 可选。
-8. 使用 Dry Run 对目标环境执行发布前检查和内容完整性验证。Production 主/回退 Host 必须使用 HTTPS。
+1. 在**概览**确认当前平台、环境、`Base App Version`、`Package Name` 与自动生成的 `PackageVersion`。
+2. 在**变更检查**刷新 Git（staged / unstaged / untracked）与 Unity 资产分类：
+   - **GREEN**：已识别的 HotUpdate 代码或远端内容，运行 Fast Gate 后可发布。
+   - **YELLOW**：Shader、asmdef/引用变动、未知归属资产或敏感 AOT API，必须运行 Full Gate。
+   - **RED**：Base App 代码、内置启动内容、`ProjectSettings`、UPM、原生插件或 `Base App → HotUpdate` 依赖违规，直接阻止普通 Hot Patch，需走 Base App Release。
+3. 运行**模拟发布（不上传）**核对上传文件数、可复用文件数、SHA256 与远端只读状态。
+4. 执行**构建并发布**，等待远端 GET/Range 校验与版本指针切换完成。
 
-Development 使用 `file:///` 直接从当前电脑磁盘读取，不支持 HTTP Range 断点续传。断点续传单独由本机 Range 验证流程检查。Android 设备无法直接访问开发电脑的 `file:///` 路径；设备验证应使用随验证工具启动的本地 HTTP 服务。
+### 版本号、Production 安全与回滚
 
-推荐远端布局：
+- **版本号策略（`DailyHotUpdateVersionPolicy`）**：默认 `PackageVersion` 采用 UTC `YYYY.MM.DD.NNN`（如 `2026.09.24.001`），按当天已有版本递增；与不可变审计标识 `ReleaseId` 严格区分。
+- **Production 强制约束**：
+  - Git 工作区必须干净（任何 staged/unstaged/untracked 改动都会阻止发布），branch / commit / dirty 状态写入发布记录。
+  - `MainHostServer` 与 `FallbackHostServer`（若填写）必须使用 `HTTPS`。
+  - S3 凭证仅允许发送到 HTTPS 端点（本地回环调试除外）。
+  - 不可变文件已存在但长度/SHA256 不同立即失败；全部文件上传并校验通过后才切换 `PackageVersion` 指针。
+- **安全回滚（`HotUpdateReleaseRollbackService`）**：
+  - 从 History 读取历史记录，先校验远端全部历史文件仍存在且长度/SHA256 一致；
+  - 仅以 Compare-And-Swap 切换 `PackageVersion` 指针（**不重新上传**历史 DLL 或 Bundle）；
+  - 切换后执行远端 Manifest/Bundle GET 与 Range 校验。若指针已切换但校验失败，返回 `PointerChanged = true`，并将原版本记为 `RolledBack`、目标版本记为 `RollbackUnverified`，避免掩盖半成功状态。
+
+### 相关文档
+
+- [HotUpdate 开发规范](HotUpdate-开发规范-Guide.md)
+- [ResKit.CodeUpdate.HybridCLR 代码热更新指南](ResKit-CodeUpdate-HybridCLR-说明文档-Guide.md)
+- [ResKit 统一资源管理指南](../../ResKit-统一资源-说明文档-Guide.md)
+
+---
+
+## English
+
+### Role & Runtime Boundary
+
+`HotUpdate Publisher` (`HotUpdatePublisherHubModule`, ToolsHub group: `热更新`) is an Editor-only build, gate, and publishing orchestrator. It never ships in the Player; runtime clients continue using:
 
 ```text
-/game/<environment>/<platform>/<base-app-version>/<package>/
+ResKit.GetContentUpdateProvider(...) -> YooAsset content update
+  -> ResKit.CreateCustomScope(YooAssetResKitInstaller.LoaderKey, ...)
+  -> ResKit.GetCodeUpdateProvider<HotUpdateSettings, HybridCLRUpdateResult>(HybridCLRResCodeUpdateProvider.ProviderId)
 ```
 
-Development、Staging、Production 必须使用独立目录或独立 Bucket 前缀，避免测试环境覆盖生产 PackageVersion 指针。
+Optional HybridCLR and YooAsset Editor build adapters self-register into `HotUpdatePublisherBuildAdapters` at Editor load. If missing, the UI disables actions and reports exact blockers without coupling base ToolsHub to those SDKs.
 
-## 日常 Hot Patch
+### UI Sections & Three Primary Actions
 
-1. 确认变更只涉及 HotUpdate 程序集或 YooAsset 远端内容。
-2. 在 Changes 刷新 Git 与 Unity 分类，检查 Red/Yellow 原因和程序集边界。
-3. 选择匹配平台和 BaseRelease，填写 Package、Release Notes 与目标环境。
-4. 执行 Dry Run；检查将上传与可复用的文件、字节数、SHA256、Gate 和环境。
-5. Dry Run 通过后，完整流水线依次执行 Compile、HybridCLR Export、YooAsset Build、Artifact Validation、Release Gate、PrepareUpload、UploadFiles、VerifyRemote、PublishVersion 和 Finalize。
-6. 只有机器证据全部通过，History 才会保存 ACTIVE Release Record。
+The module exposes six tabs: **Overview**, **Changes**, **Build & Publish**, **Target**, **History**, and **Advanced**.
 
-Release Gate 必须验证真实的 ResKit/Manifest/DLL/Entry 链路。YELLOW、重大 Hot Patch 和 Base App Release 需要 Full Gate；Full Runner 缺失或失败都必须停止发布。
+The Build & Publish tab exposes exactly three primary actions:
 
-## Base App Release
+1. **Build Only & Check**: Runs `Preflight -> ClassifyChanges -> CompileHotUpdate -> ExportHybridCLRAssets -> BuildYooAsset -> ValidateArtifacts` with no remote access.
+2. **Dry Run (No Upload)**: Extends Build Only with `RunReleaseGate -> PrepareUpload`, queries remote `Exists / GetInfo`, and prints a `New / Reuse` file and byte plan (`NoRemoteMutation = true`). Any immutable path conflict (length or SHA256 mismatch) fails Dry Run immediately.
+3. **Build & Publish**: After user confirmation, executes the full pipeline: `Preflight -> ClassifyChanges -> CompileHotUpdate -> ExportHybridCLRAssets -> BuildYooAsset -> ValidateArtifacts -> RunReleaseGate -> PrepareUpload -> UploadFiles -> VerifyRemote -> PublishVersion -> Finalize`, recording an `Active` release only after all machine evidence passes.
 
-Base App Release 会更新目标平台的 BaseRelease：生成平台匹配的 HybridCLR/AOT metadata，校验其 Hash，并记录 Player 构建契约。随后 HotUpdate 包必须绑定到该 BaseRelease。不得从未知的 `HybridCLRData` 临时拷贝 metadata 作为正式发布依据。
+### First-Time Setup
 
-Base App Release 需要 Full Gate 和目标平台验证。Android 验证必须使用 Android Target 重新生成 HybridCLR/AOT metadata、Manifest 和 YooAsset 包，不得使用 Windows metadata 冒充。
+1. **Zero-CDN Development Default**: `Development` defaults to `LocalFolder` at `BuildArtifacts/HotUpdate/Local`, generating a `file:///` `MainHostServer` from `LocalFolderRoot + RemoteRoot`.
+   - Suitable for local Editor or same-machine Windows Player iteration. `file:///` does not support HTTP Range resume and Android devices cannot read host disk paths—use a reachable HTTP endpoint for device or resume testing.
+2. **Create a BaseRelease**: With the target platform and IL2CPP backend active, create a BaseRelease. The tool runs HybridCLR `Generate/All` and snapshots Unity/HybridCLR/YooAsset versions, scripting backend, AOT metadata files, and SHA256 hashes. Always bind hot patches to a matching BaseRelease instead of copying ad-hoc `HybridCLRData`.
+3. **Configure AOT Metadata Subset**: Declare required runtime metadata keys in `Assets/Resources/HotUpdateSettings.asset` (`AotMetadataKeys`). The publisher exports only these keys and validates each against the selected BaseRelease.
+4. **Configure YooAsset Business Collector**: Create an isolated business package (never reuse `StellarHotUpdateVerification`), or enable Addressable on your existing business package and include the manifest, HotUpdate DLL, and AOT metadata paths listed in the UI.
+5. **Configure Publish Target**:
+   - `LocalFolder`: Pick a local or mounted `LocalFolderRoot`; non-secret profile metadata is stored in project-scoped `EditorPrefs`.
+   - `S3Compatible`: Configure `S3ServiceEndpoint`, `S3Bucket`, `S3Region`, and `CredentialProfileName`. Secrets are read at runtime via `EnvironmentVariableCredentialProvider` and are **never stored in Assets, EditorPrefs, or Git**.
+     - Variable format: `STELLAR_HOTUPDATE_` + uppercase profile name (`-` replaced by `_`), e.g. `ProductionCdn` -> `STELLAR_HOTUPDATE_PRODUCTIONCDN`.
+     - Value format: JSON `{"accessKeyId":"...","secretAccessKey":"...","sessionToken":"optional"}`.
+   - Point `MainHostServer` directly to the YooAsset package directory without duplicating package name or `RemoteRoot`. Recommended layout: `/game/<environment>/<platform>/<base-app-version>/<package>/`.
 
-## Dry Run
+### Daily Hot Patch Workflow
 
-Dry Run 运行构建与 Gate 直到 PrepareUpload，并查询远端 Exists/GetInfo 生成 New/Reuse 计划。它不会调用 Upload、远端发布校验、PublishVersion 或 Rollback，也不会更改服务器。
+1. Confirm active platform, environment, `Base App Version`, `Package Name`, and next `PackageVersion` in **Overview**.
+2. Refresh Git (`staged / unstaged / untracked`) and Unity asset classification in **Changes**:
+   - **GREEN**: Recognized HotUpdate code or remote content; requires Fast Gate.
+   - **YELLOW**: Shaders, asmdef/reference edits, unknown-layer assets, or AOT-sensitive APIs; requires Full Gate.
+   - **RED**: Base App code, built-in startup content, `ProjectSettings`, UPM packages, native plugins, or `Base App → HotUpdate` dependency violations; blocks ordinary hot patch and requires a Base App Release.
+3. Run **Dry Run (No Upload)** to verify `New / Reuse` counts, SHA256 hashes, and remote read-only checks.
+4. Run **Build & Publish** and wait for remote GET/Range verification and `PackageVersion` pointer activation.
 
-若同一路径已存在但长度或 SHA256 不同，Dry Run 必须失败，不得覆盖不可变对象。
+### Versioning, Production Safety & Rollback
 
-## Rollback
+- **Version Policy (`DailyHotUpdateVersionPolicy`)**: Generates UTC `YYYY.MM.DD.NNN` (e.g. `2026.09.24.001`) sequentially per day, kept separate from the immutable audit `ReleaseId`.
+- **Production Guards**:
+  - Clean Git workspace required (any staged, unstaged, or untracked change blocks Production); branch, commit, and dirty status are recorded in release provenance.
+  - `MainHostServer` and optional `FallbackHostServer` must use `HTTPS`.
+  - S3 credentials are only sent over HTTPS (or local loopback during development).
+  - Immutable object conflicts abort upload; `PackageVersion` switches only after all files upload and pass remote verification.
+- **Rollback (`HotUpdateReleaseRollbackService`)**:
+  - Verifies every recorded file from History still exists remotely with matching length and SHA256;
+  - Performs a compare-and-swap switch of the `PackageVersion` pointer only (never re-uploads old DLLs or bundles);
+  - Runs remote Manifest/Bundle GET and Range verification. If verification fails after the pointer switched, `PointerChanged = true` is reported and History records `RolledBack` / `RollbackUnverified`.
 
-Rollback 从 Release History 读取历史文件路径、长度、SHA256 和 Manifest 文件名，先验证全部远端对象仍存在且 Hash 一致，再只 compare-and-swap 更新历史 PackageVersion 指针，最后执行历史 Manifest/Bundle GET 与 Range 校验并记录事件。Rollback 不会重新上传历史 DLL 或 Bundle。
+### Related Guides
 
-如果指针已经切换但远端运行校验失败，结果会明确报告 `PointerChanged=true`，History 将旧活动版本标记为 RolledBack，将目标版本标记为 RollbackUnverified，并记录失败事件。此时不能把结果当作成功回滚。
-
-## Production 安全要求
-
-- Git 工作区必须干净；staged、unstaged 或 untracked 改动都会阻止 Production 发布。
-- Git branch、完整 commit 和 dirty 状态写入发布来源记录。
-- UPM Git 依赖必须 pin 到 tag 或 commit。
-- 不可变文件路径已存在但内容不同必须失败。
-- 上传全部不可变文件并通过 SHA256、Manifest/Bundle GET 和 Range 校验后，才允许更新 PackageVersion。
-- 凭证只通过外部 Provider 注入，不能写到 Assets、EditorPrefs 或仓库。
-- 任何缺失 Gate、构建、远端或历史证据都不得显示为 PASS。
-
-## 版本号
-
-默认 PackageVersion 为 UTC `YYYY.MM.DD.NNN`，例如 `2026.09.24.001`；同一天从已有有效版本递增。ReleaseId 是独立的发布审计标识，不能与 YooAsset PackageVersion 混用。
+- [HotUpdate Development Conventions](HotUpdate-开发规范-Guide.md)
+- [HybridCLR Code-Update Guide](ResKit-CodeUpdate-HybridCLR-说明文档-Guide.md)
+- [ResKit Unified Resource Guide](../../ResKit-统一资源-说明文档-Guide.md)

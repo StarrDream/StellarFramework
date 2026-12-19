@@ -1,196 +1,201 @@
-# SingletonKit / 单例系统说明文档
+# SingletonKit Guide / 单例系统说明文档
 
-## 模块定位
+## 中文
 
-`SingletonKit` 提供：
+### 定位与依赖
 
-- 纯 C# 单例
-- `MonoBehaviour` 单例
-- 单例元数据注册与构建期生成
+`SingletonKit` 是零框架依赖、运行时零反射的单例基础设施（命名空间 `StellarFramework`，运行时程序集 `StellarFramework.SingletonKit`，编辑器生成器程序集 `StellarFramework.Singleton.Editor`）。
 
-适合：
+- **架构分工**：常规业务 `Model` / `Service` 应注册在 MSV `Architecture<T>` 中；`SingletonKit` 仅用于引擎级或硬件桥接等真正全局唯一的系统（如 `AudioManager`）。
+- **零反射设计**：`SingletonFactory` 在运行时不反射读取 `[Singleton]`，也不反射 `Activator.CreateInstance`。编辑器工具 `SingletonGenerator` 会在脚本重载后与构建前（`IPreprocessBuildWithReport`）扫描所有带 `[Singleton]` 的类型，生成 `Assets/Generated/StellarFramework/SingletonRegister/SingletonRegister.cs`，在 `SubsystemRegistration` 阶段静态注入 `SingletonMetadata` 与纯 C# 创建器。
 
-- 框架服务
-- 管理器
-- 少量稳定的全局对象
+### 核心类型与生命周期模式
 
-## 模块组成
+| 类型 / 特性 | 说明 |
+| --- | --- |
+| `ISingleton` | 单例接口，定义 `void OnSingletonInit()`（首次成功注册时调用一次） |
+| `Singleton<T>` | 纯 C# 单例基类（`where T : Singleton<T>, new()`），通过 `T.Instance` 访问 |
+| `MonoSingleton<T>` | `MonoBehaviour` 单例基类，`Awake()` 自动 `Register`，`OnDestroy()` 自动 `Unregister`，提供 `protected bool IsInitialized` |
+| `[Singleton(...)]` | 声明 `resourcePath`（Resources 下 Prefab 路径，不含扩展名）、`lifeCycle`（`Global` / `Scene`）、`useContainer`（是否挂到 `[SingletonContainer]`） |
+| `SingletonFactory` | 静态工厂：`GetSingleton<T>()`、`TryGetRegisteredSingleton<T>(out T)`、`Register`、`Unregister`、`RegisterMetadata`、`RegisterPureSingletonCreator`、`ClearAll()` |
 
-- `Singleton<T>`
-- `MonoSingleton<T>`
-- `SingletonFactory`
-- `SingletonAttribute`
-- `SingletonLifeCycle`
-- `SingletonMetadata`
-- `Assets/Generated/StellarFramework/SingletonRegister`
+#### `SingletonLifeCycle` 区别
 
-## 选择单例类型
+- **`SingletonLifeCycle.Global`**：首次访问 `Instance` 时自动懒创建；`MonoSingleton` 会自动 `DontDestroyOnLoad`（`useContainer = true` 时统一挂载在 `[SingletonContainer]` 下）；若指定了 `resourcePath`，则通过 `Resources.Load<GameObject>` 实例化。
+- **`SingletonLifeCycle.Scene`**：禁止自动创建，也绝不执行 `FindObjectOfType` 兜底；必须提前放置在场景中由 `Awake()` 注册；访问时若未注册直接报错并返回 `null`；随场景卸载销毁。
 
-### 纯 C# 单例
-
-适合不需要 Unity 组件生命周期的服务，例如存档、配置、计算和状态管理。
-
-- 继承 `Singleton<T>`
-- 必须标记 `[Singleton]`
-- 必须有公开无参构造，未显式声明构造函数即可
-- 首次访问 `Instance` 时由生成注册表注入的创建器创建
+### 定义与使用示例
 
 ```csharp
 using StellarFramework;
+using UnityEngine;
 
+// 1) 纯 C# 全局单例（必须标注 [Singleton] 并保留公共无参构造函数）
 [Singleton(lifeCycle: SingletonLifeCycle.Global)]
-public sealed class SaveService : Singleton<SaveService>
+public sealed class DeviceBridge : Singleton<DeviceBridge>
 {
-    public void Save() {}
-}
-```
-
-使用：
-
-```csharp
-SaveService.Instance.Save();
-```
-
-### MonoBehaviour 单例
-
-适合需要 `Awake`、`OnDestroy`、协程、`Update`、组件引用或场景对象的管理器。
-
-- 继承 `MonoSingleton<T>`
-- 必须标记 `[Singleton]`
-- `Awake()` 自动注册，`OnDestroy()` 自动反注册
-- 可以是 `Global` 或 `Scene`
-
-```csharp
-using StellarFramework;
-
-[Singleton(lifeCycle: SingletonLifeCycle.Global)]
-public sealed class GameAudioRoot : MonoSingleton<GameAudioRoot>
-{
-}
-```
-
-### Global Mono prefab 样板
-
-```csharp
-using StellarFramework;
-
-[Singleton(resourcePath: nameof(AudioRoot), lifeCycle: SingletonLifeCycle.Global, useContainer: false)]
-public sealed class AudioRoot : MonoSingleton<AudioRoot>
-{
-}
-```
-
-Prefab 放置路径：`Assets/Resources/AudioRoot.prefab`。
-`ResourcePath` 不包含 `Resources` 前缀，也不包含 `.prefab` 后缀；如果 prefab 放在子目录，则填写相对 `Resources` 的路径，例如 `Managers/AudioRoot`。
-
-### Scene Mono 样板
-
-```csharp
-using StellarFramework;
-
-[Singleton(lifeCycle: SingletonLifeCycle.Scene)]
-public sealed class LevelDirector : MonoSingleton<LevelDirector>
-{
-    public void StartLevel()
+    public override void OnSingletonInit()
     {
-        // Start level flow here.
+        Debug.Log("[DeviceBridge] Initialized");
+    }
+}
+
+// 2) 全局 MonoSingleton（可从 Resources 预制体自动创建）
+[Singleton(resourcePath: "Prefabs/InputRouter", lifeCycle: SingletonLifeCycle.Global, useContainer: true)]
+public sealed class InputRouter : MonoSingleton<InputRouter>
+{
+    public override void OnSingletonInit()
+    {
+        base.OnSingletonInit();
+        Debug.Log("[InputRouter] Ready");
+    }
+}
+
+// 3) 场景级 MonoSingleton（必须预先挂载在场景中）
+[Singleton(lifeCycle: SingletonLifeCycle.Scene)]
+public sealed class BattleSceneAnchor : MonoSingleton<BattleSceneAnchor>
+{
+    protected override void Awake()
+    {
+        base.Awake(); // 必须保留 base.Awake() 以完成注册
+    }
+
+    protected override void OnDestroy()
+    {
+        base.OnDestroy(); // 必须保留 base.OnDestroy() 以完成反注册
+    }
+}
+
+// 4) 安全访问与销毁期检查
+public class SingletonCaller : MonoBehaviour
+{
+    private void Start()
+    {
+        DeviceBridge bridge = DeviceBridge.Instance;
+        BattleSceneAnchor anchor = BattleSceneAnchor.Instance;
+    }
+
+    private void OnDestroy()
+    {
+        // 销毁期切勿直接访问 Global 单例的 .Instance，避免误触发懒创建
+        if (SingletonFactory.TryGetRegisteredSingleton<InputRouter>(out InputRouter router))
+        {
+            Debug.Log($"Cleaning up against {router.name}");
+        }
     }
 }
 ```
 
-`Scene` 单例必须预先挂在当前场景中的启用对象上。推荐在 `Start()` 或更晚阶段访问，避免访问顺序早于该对象的 `Awake()` 注册。
+### 静态注册表生成
 
-## 生命周期和加载方式
+- 新增或修改 `[Singleton]` 类型后，`SingletonGenerator` 会在域重载及构建前自动更新 `Assets/Generated/StellarFramework/SingletonRegister/SingletonRegister.cs`；也可通过 ToolsHub 或代码调用 `StellarFramework.Editor.SingletonGenerator.Generate()` 手动生成。
+- 单元测试或脱离生成器的特殊运行时环境，可手动调用 `SingletonFactory.RegisterMetadata(...)` 与 `SingletonFactory.RegisterPureSingletonCreator(...)`。
 
-### `Global`
+### 生命周期与注意事项
 
-`Global` 单例会在首次访问 `Instance` 时自动创建，并跨场景保留。
+- **缺少元数据直接阻断**：未标注 `[Singleton]` 或未生成 `SingletonRegister.cs` 时，访问 `Instance` 在 Editor / Development Build 会触发断言失败，在 Release 会报错并阻断创建（无隐式默认兜底）。
+- **严格主线程约束**：在非主线程访问 `GetSingleton<T>()` 会直接抛出 `InvalidOperationException`；非主线程 `Register` 会报错并被拒绝。
+- **退出期保护**：`Application.quitting` 触发后，`GetSingleton<T>()` 统一返回 `null`，防止退出时产生幽灵对象。但在普通 `OnDestroy` 期间仍应使用 `SingletonFactory.TryGetRegisteredSingleton<T>(out var inst)`。
+- **重复 `MonoSingleton` 处理**：场景中若出现重复的 `MonoSingleton` 实例，`SingletonFactory.Register` 会保留首个已注册实例并自动销毁新对象的 `GameObject`。
+- **子类重写 `Awake` / `OnDestroy`**：继承 `MonoSingleton<T>` 时若重写 `Awake()` 或 `OnDestroy()`，务必调用 `base.Awake()` 与 `base.OnDestroy()`。
 
-当前 `Global` 加载链路是固定规则，不提供策略模式：
+---
 
-- 纯 C# 单例通过 `PureSingletonCreator` 创建。
-- `MonoBehaviour` 且 `ResourcePath` 为空时，创建空 `GameObject` 并 `AddComponent`。
-- `MonoBehaviour` 且 `ResourcePath` 非空时，通过 `Resources.Load<GameObject>(ResourcePath)` 加载 prefab 并实例化。
-- `UseContainer=true` 时挂到 `[SingletonContainer]` 下。
-- `UseContainer=false` 时单例对象自身 `DontDestroyOnLoad`。
+## English
 
-设计取舍：单例对象通常很小，只承担管理器或服务入口职责，因此框架不额外引入 Addressables、AssetBundle 或自定义加载策略。若单例需要管理大型资源，应在单例初始化后通过 `ResKit`、Addressables 或 AssetBundle 加载业务资源。
+### Overview & Dependencies
 
-### `Scene`
+`SingletonKit` is a zero-dependency, zero-reflection-at-runtime singleton system (namespace `StellarFramework`, runtime assembly `StellarFramework.SingletonKit`, editor generator assembly `StellarFramework.Singleton.Editor`).
 
-`Scene` 单例不会自动创建，必须预先放在当前场景中。场景对象执行 `Awake()` 时注册，切换场景时随场景销毁。未注册就访问 `Instance` 会报错并返回 `null`，框架不会执行 `FindObjectOfType`。
+- **Architectural boundary**: put regular gameplay Models and Services inside MSV `Architecture<T>`; reserve `SingletonKit` for true engine/infrastructure singletons (such as `AudioManager`).
+- **Zero-reflection runtime**: `SingletonFactory` never inspects `[Singleton]` or calls `Activator.CreateInstance` at runtime. In the Editor, `SingletonGenerator` (`IPreprocessBuildWithReport`) scans `[Singleton]` types on script reload and pre-build, generating `Assets/Generated/StellarFramework/SingletonRegister/SingletonRegister.cs` to statically register `SingletonMetadata` and pure C# factories during `SubsystemRegistration`.
 
-## 开发流程
+### Core Types & Lifecycle Modes
 
-1. 选择 `Singleton<T>` 或 `MonoSingleton<T>`。
-2. 在类上添加 `[Singleton]` 特性。
-3. 按需要配置 `lifeCycle`、`resourcePath`、`useContainer`。
-4. 初始化逻辑优先写在 `OnSingletonInit()` 中。
-5. `MonoSingleton` 子类重写 `Awake()` 或 `OnDestroy()` 时必须调用基类方法。
-6. 新增或修改单例后，编辑器会在脚本重载完成后自动刷新 `SingletonRegister`。
-7. 首次通过 Kit 包导入 `SingletonKit` 时，Bootstrap 会在 payload 编译完成后自动生成一次注册表。
-8. 构建 Player 前会再次强制生成，作为最终门禁。
-9. Tools Hub 保留手动生成入口，主要用于诊断或主动刷新。
-10. 如果单例位于自定义 asmdef 中，确保该程序集可被 Unity 预定义程序集引用；不要把单例放进 `Auto Referenced = false` 且业务侧不可见的孤立程序集。
+| Type / Attribute | Description |
+| --- | --- |
+| `ISingleton` | Interface declaring `void OnSingletonInit()` (invoked once on first successful registration) |
+| `Singleton<T>` | Pure C# singleton base (`where T : Singleton<T>, new()`), accessed via `T.Instance` |
+| `MonoSingleton<T>` | `MonoBehaviour` singleton base; registers in `Awake()`, unregisters in `OnDestroy()`, exposes `protected bool IsInitialized` |
+| `[Singleton(...)]` | Declares `resourcePath` (Resources prefab path without extension), `lifeCycle` (`Global` / `Scene`), and `useContainer` (parent under `[SingletonContainer]`) |
+| `SingletonFactory` | Static factory: `GetSingleton<T>()`, `TryGetRegisteredSingleton<T>(out T)`, `Register`, `Unregister`, `RegisterMetadata`, `RegisterPureSingletonCreator`, `ClearAll()` |
 
-## 生成注册表
+#### `SingletonLifeCycle` Modes
 
-运行时不通过反射读取 `[Singleton]`，也不通过反射创建纯 C# 单例。编辑器生成器会把有效 `[Singleton]` 类型写入：
+- **`SingletonLifeCycle.Global`**: lazily created on first `Instance` access; `MonoSingleton` receives `DontDestroyOnLoad` (optionally parented under `[SingletonContainer]` when `useContainer = true`); instantiates from `Resources.Load<GameObject>(resourcePath)` if `resourcePath` is set.
+- **`SingletonLifeCycle.Scene`**: never auto-created and never falls back to `FindObjectOfType`; must exist in the scene and register in `Awake()`; logs an error and returns `null` if accessed while absent; destroyed on scene unload.
 
-`Assets/Generated/StellarFramework/SingletonRegister/SingletonRegister.cs`
+### Minimal Example
 
-该文件故意位于 `Assets/StellarFramework` asmdef 之外，不再使用固定的 `StellarFramework.Generated.SingletonRegister.asmdef`。这样目标项目中的 `Assembly-CSharp` 业务单例与当前实际导入的 Kit 单例都可以进入同一份静态注册表，避免母工程专用 asmdef 引用泄漏到独立分发包。
+```csharp
+using StellarFramework;
+using UnityEngine;
 
-自动刷新链路：
+// 1) Pure C# Global singleton (requires [Singleton] and public parameterless constructor)
+[Singleton(lifeCycle: SingletonLifeCycle.Global)]
+public sealed class DeviceBridge : Singleton<DeviceBridge>
+{
+    public override void OnSingletonInit()
+    {
+        Debug.Log("[DeviceBridge] Initialized");
+    }
+}
 
-1. Kit 首次导入：`KitPackageBootstrapInstaller` 在 payload 编译完成后生成。
-2. 业务脚本重载：`DidReloadScripts` 后延迟一帧刷新。
-3. Player 构建前：`IPreprocessBuildWithReport` 再生成一次。
-4. 生成内容未变化时不写盘，避免无意义脚本重编译。
+// 2) Global MonoSingleton loaded from a Resources prefab
+[Singleton(resourcePath: "Prefabs/InputRouter", lifeCycle: SingletonLifeCycle.Global, useContainer: true)]
+public sealed class InputRouter : MonoSingleton<InputRouter>
+{
+    public override void OnSingletonInit()
+    {
+        base.OnSingletonInit();
+        Debug.Log("[InputRouter] Ready");
+    }
+}
 
-手动生成入口：`StellarFramework -> Tools Hub -> SingletonKit 注册表 -> 立即生成 SingletonRegister`。
+// 3) Scene-bound MonoSingleton (must be placed in the scene)
+[Singleton(lifeCycle: SingletonLifeCycle.Scene)]
+public sealed class BattleSceneAnchor : MonoSingleton<BattleSceneAnchor>
+{
+    protected override void Awake()
+    {
+        base.Awake(); // Required to register with SingletonFactory
+    }
 
-生成内容包括：`SingletonFactory.RegisterMetadata(...)` 和 `SingletonFactory.RegisterPureSingletonCreator(...)`。
+    protected override void OnDestroy()
+    {
+        base.OnDestroy(); // Required to unregister from SingletonFactory
+    }
+}
 
-## 运行规则
+// 4) Safe access & teardown check
+public class SingletonCaller : MonoBehaviour
+{
+    private void Start()
+    {
+        DeviceBridge bridge = DeviceBridge.Instance;
+        BattleSceneAnchor anchor = BattleSceneAnchor.Instance;
+    }
 
-- 统一通过 `SingletonFactory` 获取和管理实例
-- `MonoSingleton` 会在 `Awake / OnDestroy` 中自动注册和反注册
-- 纯 C# 单例依赖静态创建器和元数据
+    private void OnDestroy()
+    {
+        // Avoid triggering lazy creation during teardown
+        if (SingletonFactory.TryGetRegisteredSingleton<InputRouter>(out InputRouter router))
+        {
+            Debug.Log($"Cleaning up against {router.name}");
+        }
+    }
+}
+```
 
-## 使用约束
+### Static Registry Generation
 
-- 不手动 `new` 单例类型
-- 统一通过 `Instance` 或 `SingletonFactory` 访问
-- 场景单例必须保证场景里已有实例
-- 生成相关文件必须参与编译
-- 不在后台线程访问 `Instance`
-- 不在应用退出阶段假设 `Instance` 一定非空
-- 纯 C# 单例不要把带参数构造函数作为唯一构造函数
-- `MonoSingleton` 子类重写 `Awake()` 或 `OnDestroy()` 时必须调用基类方法
+- After adding or modifying `[Singleton]` attributes, `SingletonGenerator` automatically updates `Assets/Generated/StellarFramework/SingletonRegister/SingletonRegister.cs` on script reload and pre-build. You can also run it manually via ToolsHub or `StellarFramework.Editor.SingletonGenerator.Generate()`.
+- For isolated unit tests, inject entries directly using `SingletonFactory.RegisterMetadata(...)` and `SingletonFactory.RegisterPureSingletonCreator(...)`.
 
-## 常见问题
+### Lifecycle & Pitfalls
 
-### `Instance` 返回 `null`
-
-检查类上是否添加 `[Singleton]`，以及 `Assets/Generated/StellarFramework/SingletonRegister/SingletonRegister.cs` 是否包含目标类型。若目标类型位于自定义 asmdef，确认该程序集对 Unity 预定义程序集可见；如果是 `Scene` 单例，还要检查场景中是否存在启用对象，且是否已经执行 `Awake()`。
-
-### 构建后找不到单例
-
-检查 `Assets/Generated/StellarFramework/SingletonRegister/SingletonRegister.cs` 是否参与编译，生成表是否包含目标类型；构建前生成器会再次刷新一次。若仍失败，检查目标类型所在程序集是否可由预定义程序集引用。
-
-### Resources prefab 加载失败
-
-检查 prefab 是否放在 `Assets/Resources` 下，`resourcePath` 是否省略了 `Resources` 前缀和 `.prefab` 后缀。Prefab 上未挂载目标组件时，框架会尝试自动 `AddComponent`。
-
-### 场景里出现重复单例
-
-`SingletonFactory.Register` 会保留已注册实例，并销毁后注册的重复 `MonoBehaviour` 对象。应检查场景、Prefab 和自动创建路径，避免同时放置多个同类型单例。
-
-### 手动 new 了单例
-
-应统一通过 `Instance` 获取。纯 C# 单例需要由生成注册表注入创建器，手动 `new` 会绕过 `SingletonFactory`、`OnSingletonInit()` 和重复实例保护。
-
-## 相关文档
-
-- [SingletonKit 源码文档](SingletonKit-单例系统-源码文档-Guide.md)
+- **Missing metadata fails fast**: accessing `Instance` without generated metadata asserts in Editor / Development builds and logs an error + returns `null` in Release (no implicit fallback).
+- **Main-thread only**: calling `GetSingleton<T>()` off the main thread throws `InvalidOperationException`; off-thread `Register` logs an error and aborts.
+- **Shutdown safety**: `GetSingleton<T>()` returns `null` once `Application.quitting` fires. In `OnDestroy` of other objects, prefer `SingletonFactory.TryGetRegisteredSingleton<T>(out var inst)` to avoid accidental lazy creation.
+- **Duplicate `MonoSingleton`s**: `SingletonFactory.Register` keeps the first registered instance and destroys the duplicate component's `GameObject`.
+- **Always call `base`**: any `MonoSingleton<T>` subclass overriding `Awake()` or `OnDestroy()` must call `base.Awake()` and `base.OnDestroy()`.

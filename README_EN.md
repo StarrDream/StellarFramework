@@ -149,7 +149,7 @@ Use `StellarFramework → Tools Hub → Quick Start` (built-in New Project Setup
 ## Community & Related Repositories
 
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md)
-- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and full test suites (source commit: [687eb002d537a9094334509a9e868d1f5086e178](https://github.com/StarrDream/StellarFramework.Dev/commit/687eb002d537a9094334509a9e868d1f5086e178))
+- [StellarFramework.Dev](https://github.com/StarrDream/StellarFramework.Dev): source repository and full test suites (source commit: [9204093ab28b3edd049e99930782ccf65635e399](https://github.com/StarrDream/StellarFramework.Dev/commit/9204093ab28b3edd049e99930782ccf65635e399))
 - Inspiration: [QFramework](https://github.com/liangxiegame/QFramework)
 
 ## License

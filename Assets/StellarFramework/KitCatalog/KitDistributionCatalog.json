@@ -1290,7 +1290,10 @@
         "HybridCLR",
         "CodeHotUpdate"
       ],
-      "maturity": "stable"
+      "maturity": "stable",
+      "documentationPaths": [
+        "Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md"
+      ]
     },
     {
       "id": "standalone.extensions",
@@ -1333,7 +1336,10 @@
         "HybridCLR",
         "CodeHotUpdate"
       ],
-      "maturity": "stable"
+      "maturity": "stable",
+      "documentationPaths": [
+        "Assets/StellarFramework/FrameworkDoc/01-Architecture/Architecture/Architecture-MSV-架构说明文档-Guide.md"
+      ]
     },
     {
       "id": "runtime.tools",
@@ -1347,9 +1353,7 @@
         "Assets/StellarFramework/Runtime/Tools"
       ],
       "documentationPaths": [
-        "Assets/StellarFramework/FrameworkDoc/02-Kits/RuntimeTools/RuntimeTools-使用文档-Guide.md",
-        "Assets/StellarFramework/FrameworkDoc/02-Kits/RuntimeTools/RuntimeTools-说明文档-Guide.md",
-        "Assets/StellarFramework/FrameworkDoc/02-Kits/RuntimeTools/RuntimeTools-源码文档-Guide.md"
+        "Assets/StellarFramework/FrameworkDoc/02-Kits/RuntimeTools/RuntimeTools-说明文档-Guide.md"
       ],
       "requiredProfileIds": [],
       "requiredKits": [],
@@ -1456,7 +1460,7 @@
         "Assets/StellarFramework/FrameworkDoc/00-Overview/快速开始.md",
         "Assets/StellarFramework/FrameworkDoc/README.md",
         "Assets/StellarFramework/FrameworkDoc/04-ToolsHub/StellarToolsHub-说明文档-Guide.md",
-        "Assets/StellarFramework/FrameworkDoc/04-ToolsHub/StellarToolsHub-源码文档-Guide.md"
+        "Assets/StellarFramework/FrameworkDoc/04-ToolsHub/Packaging/KitExportGuide.md"
       ]
     },
     {

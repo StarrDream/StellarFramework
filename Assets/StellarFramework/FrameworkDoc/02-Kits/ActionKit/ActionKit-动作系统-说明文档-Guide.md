@@ -1,111 +1,161 @@
-# ActionKit / 动作系统说明文档
+# ActionKit Guide / 动作系统说明文档
 
-## 模块定位
+## 中文
 
-`ActionKit` 用来组织短流程动画和可配置动作序列。
+### 定位与依赖
 
-它同时支持两种使用方式：
+`ActionKit` 是基于 `UniTask` 与 `PoolKit` 的轻量链式异步流程与补间工具（命名空间 `StellarFramework`，程序集 `StellarFramework.ActionKit`），适合 UI 进出场动效、技能演出、短延时串联和异步步骤编排。
 
-- 代码式动作链
-- 配置式动作资产
+- 运行时依赖：`StellarFramework.LogKit`、`StellarFramework.PoolKit`、`com.cysharp.unitask`（`>= 2.0.0`）。
+- 与 `TimeKit` 的分工：`ActionKit` 面向挂靠在 `GameObject` 上的短流程动画/延时；游戏世界时钟与大规模定时调度请使用 `TimeKit`。
 
-前者适合临时流程动画和 UI 出入场，后者适合希望复用、可编辑、可快进和可恢复的动作逻辑。
+### 动作链（ActionKit / UniActionChain）
 
-## 模块组成
-
-- `ActionKit`
-  动作链静态入口
-- `UniActionChain`
-  代码式动作链实例
-- `TweenKit / TweenExtensions`
-  缓动与插值层
-- `ActionEngineAsset`
-  配置式动作资产
-- `ActionEngineRunner`
-  配置式动作执行器
-- `ActionPlayer`
-  场景中的动作播放组件
-
-## 典型场景
-
-适合：
-
-- UI 面板淡入淡出
-- 开场 / 转场动画
-- 物体位移、缩放、旋转
-- 可复用的配置式动作序列
-
-不适合：
-
-- 复杂技能时间轴编辑器
-- 大规模关卡脚本系统
-
-## 代码式动作链
-
-示例：
+每条 `UniActionChain` 必须绑定宿主 `GameObject`（或 `Component`），宿主销毁时会自动取消运行中的链并回收到 `PoolKit`。
 
 ```csharp
-await ActionKit.Sequence(gameObject)
-    .FadeTo(canvasGroup, 1f, 0.2f)
-    .ScaleTo(transform, Vector3.one, 0.25f)
-    .Play(destroyCancellationToken);
+using System;
+using Cysharp.Threading.Tasks;
+using StellarFramework;
+using UnityEngine;
+
+public class PopupAnimator : MonoBehaviour
+{
+    [SerializeField] private CanvasGroup _canvasGroup;
+    private bool _ready;
+
+    // 1) Fire-and-forget 链式启动
+    public void PlayIntro()
+    {
+        ActionKit.Sequence(this)
+            .SetUpdate(ignoreTimeScale: true) // 后续 Delay 和 Tween 使用 unscaledDeltaTime
+            .Callback(() => transform.localScale = Vector3.zero)
+            .ScaleTo(transform, 1f, 0.25f, Ease.OutBack)
+            .FadeTo(_canvasGroup, 1f, 0.2f, Ease.OutQuad)
+            .Delay(0.5f)
+            .DelayFrame(1)
+            .Until(() => _ready)
+            .OnComplete(() => Debug.Log("Intro done"))
+            .OnCancel(() => Debug.Log("Intro cancelled"))
+            .OnError(ex => Debug.LogException(ex))
+            .Start();
+    }
+
+    // 2) async/await 等待与 Parallel 并行步骤
+    public async UniTask PlayOutroAsync()
+    {
+        await ActionKit.Sequence(gameObject)
+            .Parallel(
+                token => TweenKit.To(_canvasGroup.alpha, 0f, 0.2f, a => _canvasGroup.alpha = a, Ease.Linear, token, true),
+                token => TweenKit.To(transform.localScale, Vector3.one * 0.8f, 0.2f, s => transform.localScale = s, Ease.InQuad, token, true)
+            )
+            .AppendTask(async token => await UniTask.Delay(TimeSpan.FromSeconds(0.1f), cancellationToken: token))
+            .Await();
+    }
+
+    // 3) 快捷单次延时（target 必填，立即启动）
+    public void ScheduleTip()
+    {
+        ActionKit.Delay(1.5f, () => Debug.Log("Tip triggered"), gameObject);
+    }
+}
 ```
 
-这条链路适合：
+### 内置补间（TweenKit / TweenExtensions）
 
-- 少量步骤
-- 写在业务代码里即可表达清楚
-- 不需要做成资产给策划或美术复用
+`TweenExtensions` 直接扩展 `UniActionChain`，并自动继承链上的 `IsIgnoreTimeScale` 设置：
 
-## 配置式动作资产
+- **Transform**：`MoveTo`、`LocalMoveTo`、`ScaleTo(Vector3 / float)`、`RotateTo(Vector3 endEuler)`（内部使用 `Quaternion.SlerpUnclamped`）。
+- **UI & Graphic**：`FadeTo(CanvasGroup)`、`FadeTo(Graphic)`、`ColorTo(Graphic)`。
+- **通用数值**：`ValueTo(float start, float end, float duration, Action<float> onUpdate, Ease ease = Ease.OutQuad)`。
+- **底层插值器 `TweenKit`**：`TweenKit.To(float / Vector3 / Color, ...)`、`TweenKit.ToRotation(Quaternion, ...)`，支持 `IProgress<float>` 回调与 Editor 非 Play 模式预览增量时间。
+- **缓动曲线 `Ease`**：`Linear`、`InQuad`/`OutQuad`/`InOutQuad`、`InCubic`/`OutCubic`/`InOutCubic`、`InSine`/`OutSine`/`InOutSine`、`InBack`/`OutBack`/`InOutBack`、`InBounce`/`OutBounce`/`InOutBounce`（`Easing.Evaluate(ease, t)`）。
 
-示例使用方式：
+### 生命周期与注意事项
 
-1. 创建 `ActionEngineAsset`
-2. 配置动作节点
-3. 在场景中挂 `ActionPlayer`
-4. 调用 `PlayForward()` 或 `PlayReverse()`
+- **一次性池化实例（最常见坑点）**：`UniActionChain` 实现 `IPoolable`，在 `Start()` 或 `Await()` 结束（完成、取消或异常）后会自动回收到 `PoolKit`。**严禁**缓存并在结束后再次调用 `Start()`、`Await()`、`Cancel()` 或继续追加步骤。
+- **如何安全提前取消**：若业务需要主动打断运行中的链，需在 `OnComplete` / `OnCancel` / `OnError` 中将本地引用置为 `null`，避免对已回池的实例误调用 `Cancel()`。
+- **必须按顺序配置**：`SetUpdate(ignoreTimeScale)`、步骤构建及 `OnComplete`/`OnCancel`/`OnError` 只能在 `Idle` 状态（`Start`/`Await` 之前）调用；空步骤链无法启动。
+- **异常不被吞掉**：步骤抛出异常时先触发 `OnError`，记录 `LogKit.LogError`，随后原样上抛（`OperationCanceledException` 会进入 `OnCancel`）。
+- **性能注意**：`Parallel(...)` 会分配一个 `UniTask[]`，`Until(...)` 会在 PlayerLoop 中逐帧轮询，避免在每帧高频路径构造 `Parallel` 或放重计算条件。
 
-适合：
+---
 
-- 多对象复用同一套动作
-- 需要倒放或恢复初始状态
-- 希望动作结构从代码中抽离
+## English
 
-## 运行规则
+### Overview & Dependencies
 
-- 代码式动作链依赖 `UniTask`
-- 推荐始终传入取消令牌
-- 配置式动作的目标对象必须满足策略要求的组件条件
-- 需要恢复初始状态时，要使用快照链路
+`ActionKit` is a lightweight fluent async sequence and tweening kit built on `UniTask` and `PoolKit` (namespace `StellarFramework`, assembly `StellarFramework.ActionKit`). Use it for UI transitions, short delays, ability choreography, and composable async steps.
 
-## 常见 API
+- Runtime dependencies: `StellarFramework.LogKit`, `StellarFramework.PoolKit`, and `com.cysharp.unitask` (`>= 2.0.0`).
+- Boundary with `TimeKit`: use `ActionKit` for `GameObject`-bound visual/flow sequences; use `TimeKit` for game-world clocks and large-scale simulation timers.
 
-- `ActionKit.Sequence(...)`
-- `ActionKit.Delay(...)`
-- `MoveTo(...)`
-- `ScaleTo(...)`
-- `RotateTo(...)`
-- `FadeTo(...)`
-- `ColorTo(...)`
-- `ActionPlayer.PlayForward()`
-- `ActionPlayer.PlayReverse()`
-- `ActionPlayer.ResetToStart()`
+### Action Chains (`ActionKit` / `UniActionChain`)
 
-## ToolsHub 关联
+Every `UniActionChain` requires a host `GameObject` (or `Component`). Destroying the host cancels the chain automatically, and the chain recycles back into `PoolKit` when done.
 
-- 样例构建会补齐 ActionKit 相关样例资源
-- 文档中心可直接查看说明文档和源码文档
+```csharp
+using System;
+using Cysharp.Threading.Tasks;
+using StellarFramework;
+using UnityEngine;
 
-## 常见问题
+public class PopupAnimator : MonoBehaviour
+{
+    [SerializeField] private CanvasGroup _canvasGroup;
+    private bool _ready;
 
-- 对象销毁后动作还在执行
-  传入 `destroyCancellationToken`。
-- 配置动作播放完后没恢复初始状态
-  使用快照初始化和恢复流程。
-- UI 淡入无效
-  检查目标是否具备 `CanvasGroup` 或对应图形组件。
+    // 1) Fire-and-forget chain
+    public void PlayIntro()
+    {
+        ActionKit.Sequence(this)
+            .SetUpdate(ignoreTimeScale: true) // Subsequent Delay & Tween steps use unscaled time
+            .Callback(() => transform.localScale = Vector3.zero)
+            .ScaleTo(transform, 1f, 0.25f, Ease.OutBack)
+            .FadeTo(_canvasGroup, 1f, 0.2f, Ease.OutQuad)
+            .Delay(0.5f)
+            .DelayFrame(1)
+            .Until(() => _ready)
+            .OnComplete(() => Debug.Log("Intro done"))
+            .OnCancel(() => Debug.Log("Intro cancelled"))
+            .OnError(ex => Debug.LogException(ex))
+            .Start();
+    }
 
-## 相关文档
+    // 2) Awaitable chain with Parallel & AppendTask
+    public async UniTask PlayOutroAsync()
+    {
+        await ActionKit.Sequence(gameObject)
+            .Parallel(
+                token => TweenKit.To(_canvasGroup.alpha, 0f, 0.2f, a => _canvasGroup.alpha = a, Ease.Linear, token, true),
+                token => TweenKit.To(transform.localScale, Vector3.one * 0.8f, 0.2f, s => transform.localScale = s, Ease.InQuad, token, true)
+            )
+            .AppendTask(async token => await UniTask.Delay(TimeSpan.FromSeconds(0.1f), cancellationToken: token))
+            .Await();
+    }
 
-- [ActionKit 源码文档](ActionKit-动作系统-源码文档-Guide.md)
+    // 3) Quick one-shot delay (target is required; starts immediately)
+    public void ScheduleTip()
+    {
+        ActionKit.Delay(1.5f, () => Debug.Log("Tip triggered"), gameObject);
+    }
+}
+```
+
+### Built-In Tweening (`TweenKit` / `TweenExtensions`)
+
+`TweenExtensions` extends `UniActionChain` and automatically respects `chain.IsIgnoreTimeScale`:
+
+- **Transform**: `MoveTo`, `LocalMoveTo`, `ScaleTo(Vector3 / float)`, `RotateTo(Vector3 endEuler)` (uses `Quaternion.SlerpUnclamped`).
+- **UI & Graphic**: `FadeTo(CanvasGroup)`, `FadeTo(Graphic)`, `ColorTo(Graphic)`.
+- **Generic**: `ValueTo(float start, float end, float duration, Action<float> onUpdate, Ease ease = Ease.OutQuad)`.
+- **Low-level `TweenKit`**: `TweenKit.To(float / Vector3 / Color, ...)` and `TweenKit.ToRotation(Quaternion, ...)` with optional `IProgress<float>` and Editor non-Play preview support.
+- **Easing (`Ease`)**: `Linear`, `In/Out/InOut` variants of `Quad`, `Cubic`, `Sine`, `Back`, `Bounce` (`Easing.Evaluate(ease, t)`).
+
+### Lifecycle & Pitfalls
+
+- **One-shot pooled instance (critical)**: `UniActionChain` implements `IPoolable` and automatically recycles into `PoolKit` after `Start()` or `Await()` finishes (complete, cancel, or fault). Never reuse, restart, or append to a finished chain.
+- **Safe manual `Cancel()`**: if you store a running chain reference to cancel it early, clear that reference inside `OnComplete`, `OnCancel`, and `OnError` so you never call `Cancel()` on a recycled instance.
+- **Build before run**: `SetUpdate`, step builders, and lifecycle callbacks are only valid in the `Idle` state before `Start()` / `Await()`. Empty chains cannot be started.
+- **Exceptions are not swallowed**: unhandled step exceptions invoke `OnError`, log via `LogKit.LogError`, and rethrow (`OperationCanceledException` routes to `OnCancel`).
+- **Allocation notes**: `Parallel(...)` allocates a `UniTask[]`, and `Until(...)` polls each frame; avoid building `Parallel` every frame on hot paths.

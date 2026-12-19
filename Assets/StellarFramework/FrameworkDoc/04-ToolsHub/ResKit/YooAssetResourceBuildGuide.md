@@ -1,49 +1,75 @@
-# YooAsset 资源构建
+# YooAsset 资源构建指南 / YooAsset Build Guide
 
-入口：**StellarFramework → Tools Hub → 资源管理 → YooAsset 资源构建**。也可以使用 **Tools → StellarFramework → 资源构建 → YooAsset** 快捷入口。
+## 中文
 
-此工具读取项目已有的 YooAsset 采集配置，调用 YooAsset 的 `BuiltinBuildPipeline` 生成本地资源包。资源包可以交给 ResKit 的 YooAsset 加载器或资源内容更新 Provider 使用。构建过程不编译热更代码，不要求安装 HybridCLR。
+入口：`StellarFramework → Tools Hub → 资源管理 → YooAsset 资源构建`（或快捷菜单 `Tools → StellarFramework → 资源构建 → YooAsset`）。
 
-## 第一次构建
+该工具读取项目已有的 YooAsset 采集规则，调用 `BuiltinBuildPipeline` 生成本地资源包。它不编译热更代码，也不依赖 HybridCLR。
 
-1. 点击 **配置采集规则**，打开 YooAsset 采集编辑器。
-2. 创建资源包，为它添加分组和资源目录，按项目需要配置地址、过滤和打包规则，然后保存。
-3. 回到资源构建页面，点击 **刷新资源包**，选择刚创建的资源包。
-4. 选择目标平台，填写资源版本，例如 `1.0.0`。Unity Hub 需要提前安装对应平台的构建支持模块。
-5. 选择输出目录。默认是项目下的 `BuildArtifacts/Resources/YooAsset`。
-6. 点击 **开始构建资源**。构建阶段进度由 YooAsset 的 Unity 进度窗口显示；完成后在 **上次构建** 中查看 Bundle 数量、产物大小、耗时或错误详情。
-7. 点击 **打开产物目录** 获取文件。
+### 1. 首次构建步骤
 
-以 Windows、`GameContent`、`1.0.0` 为例，产物目录为：
+1. 点击 **配置采集规则**，打开 YooAsset 采集编辑器，创建资源包并配置分组、目录与寻址规则后保存。
+2. 回到本页面点击 **刷新资源包**，选中目标资源包。
+3. 选择目标平台并填写版本号（如 `1.0.0`）；需确保 Unity Hub 已安装对应平台模块。
+4. 确认输出目录（默认 `BuildArtifacts/Resources/YooAsset`），点击 **开始构建资源**。
+5. 构建完成后在 **上次构建** 面板查看 Bundle 数量、体积、耗时或错误详情，点击 **打开产物目录** 获取文件。
+
+产物路径示例（Windows / `GameContent` / `1.0.0`）：
 
 ```text
 BuildArtifacts/Resources/YooAsset/StandaloneWindows64/GameContent/1.0.0/
 ```
 
-下一次修改资源后使用 `1.0.1` 等新版本。此工具拒绝覆盖已有版本目录；构建失败留下的同版本目录也不会被自动删除，可以选择新版本重试或自行确认后清理失败产物。
+> 安全保护：工具拒绝覆盖已有版本目录；再次构建请递增版本号（如 `1.0.1`），失败留下的目录也不会被自动删除。
 
-## 构建与发布
+### 2. 参数与边界
 
-资源构建页面生成本地 Bundle、资源清单、哈希和版本文件，不上传文件，也不修改 `StreamingAssets`。资源加载或更新需要在业务启动流程中配置资源包、运行模式与资源路径，参见 [ResKit](../../02-Kits/Reskit/ResKit-统一资源-说明文档-Guide.md)。
+- 支持 `LZ4`（默认）、`LZMA` 与不压缩；保留构建缓存、开启产物校验并使用 `HashName` 命名。
+- 本页面只负责生成本地 Bundle、清单、哈希与版本文件，不自动上传 CDN，也不修改 `StreamingAssets`。
+- 需要加密、内置资源拷贝或其他管线参数时，点击 **打开 YooAsset 原生构建器**；本工具不会改写原生配置。
+- 需要连同 HybridCLR DLL 和 AOT 元数据一起发布时，请使用 `热更新 → HotUpdate Publisher`。
 
-需要编译 DLL、导出 AOT 元数据、校验客户端基线和上传代码热更内容时，使用 **热更发布器**。发布器内部复用本页面的资源构建实现，并继续执行它自己的代码产物和发布校验。
+### 3. 常见问题
 
-## 高级配置
+- **列表为空**：先在采集编辑器创建 Package 并保存，再点击刷新。
+- **存在多份采集配置**：确保工程中只保留一份 `AssetBundleCollectorSetting`。
+- **目标平台不可用**：在 Unity Hub 补装对应 Build Support 模块。
+- **未产出 Bundle**：检查采集目录、激活规则和过滤规则，并结合 Unity Console 定位。
 
-页面提供 LZ4、LZMA 和不压缩三种选项，默认 LZ4。构建缓存保留，产物校验始终开启，文件名采用 HashName。
+---
 
-项目的自定义采集规则仍由 YooAsset 管理。需要配置加密、内置资源拷贝、其他构建管线或完整高级参数时，点击 **打开 YooAsset 原生构建器**。本页面的设置不会改写原生构建器设置或项目采集规则。
+## English
 
-## 按需导出
+Entry: `StellarFramework → Tools Hub → Asset Management → YooAsset Build` (or `Tools → StellarFramework → 资源构建 → YooAsset`).
 
-在 **StellarFramework → Export** 中展开 ResKit，勾选编辑器工具 **YooAsset 资源构建工具**，对应 Catalog profile 为 `reskit.yooasset.tools`。
+This tool runs YooAsset's `BuiltinBuildPipeline` against your existing collector rules to output local asset bundles. It does not compile hot-update DLLs and does not require HybridCLR.
 
-导出会自动包含 ToolsHub.Core、YooAsset 和当前 YooAsset 编辑器需要的最小 NUnit 兼容依赖。它不自动带入 ResKit 运行时、HybridCLR、代码更新 Provider、Addressables、Test Runner 或框架测试代码；需要运行时加载或资源更新时，再勾选相应功能。
+### 1. First Build
 
-## 常见问题
+1. Click **Configure Collector** to open the YooAsset Collector window, create a package, configure groups/directories, and save.
+2. Return to this page, click **Refresh Packages**, and select the package.
+3. Choose the build target platform (must be installed in Unity Hub) and enter a version string such as `1.0.0`.
+4. Confirm the output root (default `BuildArtifacts/Resources/YooAsset`) and click **Start Build**.
+5. Inspect bundle count, total size, duration, or errors under **Last Build**, then click **Open Output Folder**.
 
-- **没有资源包**：到采集编辑器创建资源包，添加采集目录并保存，再刷新列表。
-- **采集配置重复**：项目需保留唯一的 `AssetBundleCollectorSetting`，避免构建器读取到另一份配置。
-- **平台不可用**：在 Unity Hub 为当前 Unity 版本安装对应平台模块。
-- **版本已存在**：填写新版本或选择另一个输出目录。
-- **没有生成 Bundle / 缺少清单**：检查采集目录、激活规则和过滤规则，查看页面保留的错误详情及 Unity Console。
+Example output layout (Windows / `GameContent` / `1.0.0`):
+
+```text
+BuildArtifacts/Resources/YooAsset/StandaloneWindows64/GameContent/1.0.0/
+```
+
+> Safeguard: The tool refuses to overwrite an existing version directory. Increment the version (e.g. `1.0.1`) for subsequent builds.
+
+### 2. Options & Scope
+
+- Supports `LZ4` (default), `LZMA`, and Uncompressed; keeps build cache, enforces verification, and uses `HashName`.
+- Generates local bundles, manifests, hashes, and version files only—it does not upload to CDN or touch `StreamingAssets`.
+- For encryption or custom build pipelines, open the native YooAsset Builder directly; this panel never mutates native settings.
+- For combined HybridCLR code + asset releases, use `Hot Update → HotUpdate Publisher`.
+
+### 3. Troubleshooting
+
+- **No packages shown**: Create and save a package in the Collector window first, then refresh.
+- **Duplicate collector settings**: Keep only one `AssetBundleCollectorSetting` asset in the project.
+- **Target platform unavailable**: Install the platform Build Support module in Unity Hub.
+- **Zero bundles generated**: Check collector paths, active rules, filters, and the Unity Console.

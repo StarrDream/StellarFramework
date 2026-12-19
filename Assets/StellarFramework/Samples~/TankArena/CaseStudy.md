@@ -1,72 +1,93 @@
-# Tank Arena 案例说明
+# Tank Arena 完整案例解析 / Tank Arena Case Study
 
-Tank Arena 是一场短局制生存战：玩家移动坦克、瞄准并击退来袭敌人；击毁数推动波次和分数，受到攻击会损失装甲，装甲归零后结算战绩。战场里会出现维修核心，拾取后恢复装甲。暂停面板可继续游戏、重新出击或查看正在运行的框架模块。
+## 中文
 
-这个案例把可运行玩法、框架服务和可修改资源放在同一个 Sample 中。它适合用来检查一个 Kit 如何进入真实游戏流程，也可以作为拆分到自己项目中的起点。
+Tank Arena 是框架内置的可玩短局生存战示例，用来直观展示 MSV 架构与常用 Kit 如何在真实游戏循环里配合工作。
 
-## 打开案例
+### 1. 运行示例
 
-1. 在 Unity Project 窗口打开 `Assets/StellarFramework/Samples/TankArena/Scene/FrameworkDemo.unity`。
-2. 等待资源导入和脚本编译完成后点击 Play。
-3. 手机上使用左侧摇杆移动、右侧摇杆瞄准。自动模式会锁定并攻击最近的敌人；切换为手动模式后，按住右侧摇杆开火。
-4. 桌面使用 WASD 移动，鼠标拖动右侧瞄准区域；空格开火。
-5. 顶部可切换中英文、自动/手动模式或打开系统面板。右上角显示当前热更包版本。
+1. 打开场景 `Assets/StellarFramework/Samples/TankArena/Scene/FrameworkDemo.unity`。
+2. 等待编译完成后点击 **Play**。
+3. 操作方式：
+   - 桌面端：`WASD` 移动，鼠标拖动右侧区域瞄准，`Space` 开火。
+   - 移动端：左侧摇杆移动，右侧摇杆瞄准（自动模式下自动锁定最近敌人，切为手动模式后按住右侧摇杆开火）。
+4. 点击暂停面板中的 **SYSTEMS**，可以实时看到当前战斗阶段、配置来源、最近事件、对象池复用计数、语言状态和热更包版本。
 
-编辑器预览从本地编译的 `HotUpdate` 程序集启动；它不下载远端 DLL，也不证明发生了代码热更。正式启动链先由内容更新 Provider 准备资源，再由 `ResKit.CodeUpdate.HybridCLR` 读取热更 DLL 与 AOT metadata 并调用入口。框架自身的 Android / Windows 门禁保留在 Dev 维护工具中。
+> 编辑器内预览运行的是本地编译程序集，不下载远端 DLL，也不替代正式的 `YooAsset + HybridCLR` 真机发布验证。
 
-## 一局游戏中发生什么
+### 2. 运行流程拆解
 
-1. `HotUpdateMain.Main()` 进入 `TankArenaGame.Launch()`，从 `Resources` 实例化 `GameHost.prefab`。
-2. 游戏根节点初始化 SettingsKit、SaveKit 和 Tank Arena 架构，从 ConfigKit 读取默认参数或本机覆盖文件。
-3. `BuildWorld()` 实例化 `Arena.prefab`；`BuildInterface()` 实例化 `HUD.prefab`，连接按钮、摇杆和 UIAdaptationKit。
-4. Model 保存分数、波次、装甲、击毁数和战斗阶段。Service 执行伤害、修理、计分、波次推进和状态切换。
-5. 敌人、维修核心、炮弹和命中特效分别从 Sample Prefab 实例化。对象外观由资产决定，代码只更新位置、朝向、颜色参数和动画进度。
-6. 战斗事件经 EventKit 发布；Bindables 更新 HUD；PoolKit 管理弹体和特效对应的数据记录；结束战斗后 SaveKit 保存战绩。
+1. `HotUpdateMain.Main()` 调用 `TankArenaGame.Launch()`，从 `Resources` 实例化 `GameHost.prefab`。
+2. 根节点初始化 `SettingsKit`、`SaveKit` 和 `TankArenaArchitecture`，再通过 `ConfigKit` 读取默认参数（优先读取本机覆盖配置）。
+3. `BuildWorld()` 实例化 `Arena.prefab`，`BuildInterface()` 实例化 `HUD.prefab` 并挂接按钮、摇杆与 `UIAdaptationKit`。
+4. `TankArenaModel` 持有分数、波次、装甲、击毁数和状态；`TankArenaService` 处理伤害、维修、波次推进和状态切换。
+5. 战斗事件经 `EventKit` 广播，HUD 订阅 `BindableKit` 属性自动刷新，炮弹与特效数据对象由 `PoolKit` 复用，战局结束后由 `SaveKit` 落盘战绩。
 
-打开暂停面板中的 **SYSTEMS**，可以看到战斗状态、配置来源、最近事件、复用计数、本地化和包版本。这些值来自当前战局，不是静态展示标签。
+### 3. 案例中各 Kit 的落地位置
 
-## Kit 在案例中的用途
-
-| Kit | 案例中的用法 | 可从哪里继续读 |
+| Kit | 案例中的职责 | 参考源码 |
 | --- | --- | --- |
-| Architecture / BindableKit | `TankArenaModel` 保存比分与战斗状态；HUD 订阅属性并刷新显示。 | `Runtime/TankArenaArchitecture.cs`、`Runtime/TankArenaGame.cs` |
-| FSMKit | `TankArenaService` 在 Active、Paused、Game Over 间切换。 | `Runtime/TankArenaArchitecture.cs` |
-| ActionKit | 控制短时 UI 动画序列。 | `Runtime/TankArenaGame.cs` 中按钮与面板处理方法 |
-| EventKit | 广播击毁、波次、受伤和维修事件；Systems 面板显示最近事件。 | `Runtime/TankArenaArchitecture.cs`、`Runtime/TankArenaGame.cs` |
-| ConfigKit | 读取敌人刷新、速度、弹速和波次参数。 | `Runtime/TankArenaGame.cs`、`../../../StreamingAssets/TankArena/demo-config.json` |
-| SaveKit | 保存最高分、累计击毁数和出击次数。 | `Runtime/TankArenaGame.cs` 中 `ProfileSection` 和存档方法 |
-| SettingsKit | 保存屏幕震动偏好。 | `Runtime/TankArenaGame.cs` 中 `InitializeSettings` 和屏幕反馈按钮 |
-| LocalizationKit | 在中文与英文间切换游戏文本；结果文本使用具名格式参数。 | `Runtime/TankArenaLocalizationService.cs` |
-| UIAdaptationKit | 读取安全区、分辨率与方向断点，调整 HUD 根节点和缩放。 | `Resources/TankArena/Generated/Profiles/UIAdaptationProfile.asset` |
-| PoolKit | 管理弹体和特效关联的数据对象生命周期。 | `Runtime/TankArenaGame.cs` 中 `Projectile` 与 `ArenaEffect` |
-| LogKit | 记录配置、存档、战斗结果和适配状态。 | `Runtime/TankArenaGame.cs` |
-| ResKit.YooAsset / ResKit.CodeUpdate.HybridCLR | 资源包准备完成后，代码更新 Provider 通过 ResKit Scope 读取并校验程序集、AOT metadata，再调用热更入口。 | `FrameworkDoc/02-Kits/Reskit/CodeUpdate/HybridCLR` |
+| Architecture / BindableKit | `TankArenaModel` 保存状态，HUD 订阅只读属性刷新 | `Runtime/TankArenaArchitecture.cs`、`Runtime/TankArenaGame.cs` |
+| FSMKit | 管理 `Active` / `Paused` / `Game Over` 战斗状态切换 | `Runtime/TankArenaArchitecture.cs` |
+| ActionKit | 驱动按钮反馈与短时 UI 动画序列 | `Runtime/TankArenaGame.cs` |
+| EventKit | 广播击毁、波次、受伤、维修事件并在 Systems 面板展示 | `Runtime/TankArenaArchitecture.cs`、`Runtime/TankArenaGame.cs` |
+| ConfigKit | 读取刷怪频率、移动速度、弹速与波次配置 | `Runtime/TankArenaGame.cs`、`StreamingAssets/TankArena/demo-config.json` |
+| SaveKit | 持久化最高分、累计击毁数与出击次数（槽位 `tank-arena-profile`） | `Runtime/TankArenaGame.cs` |
+| SettingsKit | 持久化屏幕震动开关偏好 | `Runtime/TankArenaGame.cs` |
+| LocalizationKit | 实时切换中英文与具名格式化战绩文案 | `Runtime/TankArenaLocalizationService.cs` |
+| UIAdaptationKit | 根据安全区、分辨率与横竖屏断点适配 HUD | `Resources/TankArena/Generated/Profiles/UIAdaptationProfile.asset` |
+| PoolKit | 复用炮弹和命中特效对应的数据对象 | `Runtime/TankArenaGame.cs` |
+| LogKit | 记录配置加载、存档与战局诊断日志 | `Runtime/TankArenaGame.cs` |
 
-Systems 面板只列出这个案例实际调用的 Kit。项目内其他可用 Kit 并未因此自动被视为本案例覆盖。
+### 4. 自定义修改资产的注意事项
 
-## 修改游戏资源
+- 场景与 UI 均由 Prefab 驱动（`GameHost.prefab`、`Arena.prefab`、`HUD.prefab`、`EnemyLight.prefab`、`EnemyHeavy.prefab` 等），运行时代码不手工 `CreatePrimitive` 或动态拼装 UI 树。
+- `TankArenaGame.BuildInterface()` 按节点名查找 `HUD.prefab` 内的控件；如果重命名或删改按钮、摇杆或文本节点，需要同步更新绑定代码。
+- 配置覆盖路径：`Application.persistentDataPath/TankArena/demo-config.json`（默认配置位于 `Assets/StreamingAssets/TankArena/demo-config.json`）。
 
-游戏资源都随 Sample 保存，运行时代码不会通过 `CreatePrimitive`、`new Material`、`Sprite.Create` 或逐个创建 UI 节点的方式搭建画面。
+---
 
-| 资源 | 位置 | 修改方式 |
+## English
+
+Tank Arena is a playable short-session survival sample demonstrating how StellarFramework's MSV architecture and core Kits work together in a real game loop.
+
+### 1. Running the Sample
+
+1. Open `Assets/StellarFramework/Samples/TankArena/Scene/FrameworkDemo.unity`.
+2. Press **Play** once compilation finishes.
+3. Controls:
+   - Desktop: `WASD` to move, drag the right area with the mouse to aim, `Space` to fire.
+   - Mobile: Left joystick moves, right joystick aims (Auto mode targets the nearest enemy; Manual mode fires while holding the right joystick).
+4. Open **SYSTEMS** from the pause panel to inspect live battle state, active config source, recent events, pool reuse counters, language, and package version.
+
+> Editor playback runs the locally compiled assembly; it does not download remote DLLs and does not replace real device `YooAsset + HybridCLR` release testing.
+
+### 2. Runtime Flow
+
+1. `HotUpdateMain.Main()` invokes `TankArenaGame.Launch()`, instantiating `GameHost.prefab` from `Resources`.
+2. The host initializes `SettingsKit`, `SaveKit`, and `TankArenaArchitecture`, then loads balance parameters through `ConfigKit`.
+3. `BuildWorld()` spawns `Arena.prefab` and `BuildInterface()` spawns `HUD.prefab`, wiring controls and `UIAdaptationKit`.
+4. `TankArenaModel` holds score, wave, armor, kills, and battle phase; `TankArenaService` executes combat, repair, scoring, and state transitions.
+5. `EventKit` broadcasts combat events, `BindableKit` updates HUD widgets, `PoolKit` recycles projectile/effect records, and `SaveKit` persists match stats on game over.
+
+### 3. Kit Mapping
+
+| Kit | Role in Tank Arena | Source Reference |
 | --- | --- | --- |
-| 游戏主机 | `Resources/TankArena/Prefabs/GameHost.prefab` | 玩法入口组件所在 Prefab。 |
-| 战场与玩家坦克 | `Resources/TankArena/Prefabs/Arena.prefab` | 在 Prefab Mode 调整场地、镜头、灯光、掩体和玩家模型。 |
-| HUD 与按钮布局 | `Resources/TankArena/Prefabs/HUD.prefab` | 调整锚点、字号、颜色、按钮和面板层级；节点名称需与 `BuildInterface()` 查找名称一致。 |
-| 敌方坦克 | `Resources/TankArena/Prefabs/EnemyLight.prefab`、`EnemyHeavy.prefab` | 调整敌人外观；逻辑根据敌人强度选择对应 Prefab。 |
-| 维修核心、炮弹、冲击环 | `Resources/TankArena/Prefabs/RepairCore.prefab`、`Projectile.prefab`、`ShockRing.prefab` | 修改动态对象的模型、材质、组件和基础效果。 |
-| UI 图形与材质 | `Resources/TankArena/Generated/Sprites/`、`Generated/Materials/` | 编辑现有资源并保存在 Sample 内。 |
-| 适配规则 | `Resources/TankArena/Generated/Profiles/UIAdaptationProfile.asset` | 调整参考分辨率、安全区策略和方向断点。 |
-| 中文字体 | `Resources/Fonts/` | 查看字体来源和许可证文件后再替换或扩展。 |
+| Architecture / BindableKit | `TankArenaModel` state + read-only HUD bindings | `Runtime/TankArenaArchitecture.cs`, `Runtime/TankArenaGame.cs` |
+| FSMKit | Transitions between `Active`, `Paused`, and `Game Over` | `Runtime/TankArenaArchitecture.cs` |
+| ActionKit | Short UI feedback and animation sequences | `Runtime/TankArenaGame.cs` |
+| EventKit | Broadcasts kill, wave, damage, and repair events | `Runtime/TankArenaArchitecture.cs`, `Runtime/TankArenaGame.cs` |
+| ConfigKit | Loads spawn rates, speeds, projectile speed, and waves | `Runtime/TankArenaGame.cs`, `StreamingAssets/TankArena/demo-config.json` |
+| SaveKit | Saves high score, total kills, and runs (`tank-arena-profile`) | `Runtime/TankArenaGame.cs` |
+| SettingsKit | Persists screen shake toggle | `Runtime/TankArenaGame.cs` |
+| LocalizationKit | Switches ZH/EN text with named format arguments | `Runtime/TankArenaLocalizationService.cs` |
+| UIAdaptationKit | Adjusts HUD for safe areas, resolutions, and breakpoints | `Resources/TankArena/Generated/Profiles/UIAdaptationProfile.asset` |
+| PoolKit | Reuses projectile and hit-effect data records | `Runtime/TankArenaGame.cs` |
+| LogKit | Logs config, save, battle, and adaptation events | `Runtime/TankArenaGame.cs` |
 
-`TankArenaGame.BuildInterface()` 会按层级名称绑定已有 UI 节点。移动、删除或重命名按钮、HUD 文本和摇杆节点时，同时更新这段绑定代码；不要在运行时补建缺失的画面节点。
+### 4. Editing Sample Assets
 
-## 配置、存档与发布
-
-- 默认配置：`Assets/StreamingAssets/TankArena/demo-config.json`
-- 本机覆盖：`Application.persistentDataPath/TankArena/demo-config.json`
-- 存档槽：`tank-arena-profile`
-- 存档内容：最高分、累计击毁数、出击次数
-- 热更运行时与发布：General 主仓将 HybridCLR 实现作为 `ResKit.CodeUpdate.HybridCLR` 导出，工具显示为 `ResKit.CodeUpdate.HybridCLR.Tools`；按对应 Guide 配置 Provider 和发布流程。
-
-Dev 中的 Android / Windows Release Gate 用于框架维护验证，不随 General 发布。实际发布前仍应以目标 Unity 版本、设备和服务端配置完成项目自己的平台验证。
+- All visuals live in Prefabs (`GameHost.prefab`, `Arena.prefab`, `HUD.prefab`, `EnemyLight.prefab`, `EnemyHeavy.prefab`, etc.)—runtime code does not procedurally construct primitives or UI hierarchies.
+- `TankArenaGame.BuildInterface()` binds HUD nodes by hierarchy name; keep binding lookups updated if you rename or remove HUD elements.
+- Default config: `Assets/StreamingAssets/TankArena/demo-config.json`; local override: `Application.persistentDataPath/TankArena/demo-config.json`.

@@ -4,7 +4,7 @@
   "version": "2.1.1",
   "repository": "StarrDream/StellarFramework",
   "sourceRepository": "StarrDream/StellarFramework.Dev",
-  "sourceCommit": "687eb002d537a9094334509a9e868d1f5086e178",
+  "sourceCommit": "9204093ab28b3edd049e99930782ccf65635e399",
   "profile": "General",
   "domains": [],
   "profileIds": [
@@ -79,5 +79,5 @@
     "com.unity.ugui": "1.0.0"
   },
   "validation": "PASS",
-  "fileCount": 1181
+  "fileCount": 1143
 }
